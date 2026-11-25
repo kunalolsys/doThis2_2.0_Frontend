@@ -553,7 +553,8 @@ const Pagination = ({
   onPageChange,
   isLoading,
 }) => {
-  const totalPages = Math.ceil(totalItems / itemsPerPage);
+  const isAll = String(itemsPerPage).toLowerCase() === "all";
+  const totalPages = isAll ? 1 : Math.ceil(totalItems / Number(itemsPerPage));
   if (totalItems === 0) return null;
 
   return (
@@ -563,7 +564,7 @@ const Pagination = ({
         <Select
           value={String(itemsPerPage)}
           onValueChange={(val) => {
-            setItemsPerPage(Number(val));
+            setItemsPerPage(val.toLowerCase() === "all" ? "all" : Number(val));
             onPageChange(1);
           }}
           disabled={isLoading}
@@ -580,30 +581,33 @@ const Pagination = ({
           </SelectContent>
         </Select>
       </div>
-      <div className="flex items-center gap-2">
-        <span className="text-sm text-gray-700 font-medium mr-2">
-          Page <span className="font-bold">{currentPage}</span> of{" "}
-          <span className="font-bold">{totalPages || 1}</span>
-        </span>
-        <Button
-          onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-          disabled={currentPage === 1 || isLoading}
-          variant="outline"
-          size="sm"
-          className="h-8"
-        >
-          Previous
-        </Button>
-        <Button
-          onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
-          disabled={currentPage === totalPages || isLoading}
-          variant="outline"
-          size="sm"
-          className="h-8"
-        >
-          Next
-        </Button>
-      </div>
+
+      {!isAll && (
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-gray-700 font-medium mr-2">
+            Page <span className="font-bold">{currentPage}</span> of{" "}
+            <span className="font-bold">{totalPages || 1}</span>
+          </span>
+          <Button
+            onClick={() => onPageChange(Math.max(1, currentPage - 1))}
+            disabled={currentPage === 1 || isLoading}
+            variant="outline"
+            size="sm"
+            className="h-8"
+          >
+            Previous
+          </Button>
+          <Button
+            onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
+            disabled={currentPage === totalPages || isLoading}
+            variant="outline"
+            size="sm"
+            className="h-8"
+          >
+            Next
+          </Button>
+        </div>
+      )}
     </div>
   );
 };
@@ -1018,7 +1022,10 @@ const ManagerView = () => {
     setIsExporting(true);
     try {
       const dataToExport = fetchedTasks.map((task, index) => ({
-        "Sr. No.": (localCurrentPage - 1) * localItemsPerPage + index + 1,
+        "Sr. No.":
+          String(localItemsPerPage).toLowerCase() === "all"
+            ? index + 1
+            : (localCurrentPage - 1) * Number(localItemsPerPage) + index + 1,
         "Task ID": task.TaskId || "-",
         "Task Title": task.title || "-",
         "Assigned To": task.assignedTo?.name || "-",
@@ -1105,7 +1112,9 @@ const ManagerView = () => {
         `}
       >
         <TableCell>
-          {(localCurrentPage - 1) * localItemsPerPage + index + 1}
+          {String(localItemsPerPage).toLowerCase() === "all"
+            ? index + 1
+            : (localCurrentPage - 1) * Number(localItemsPerPage) + index + 1}
         </TableCell>
         <TableCell>{task.TaskId || "-"}</TableCell>
         <TableCell className="font-medium">

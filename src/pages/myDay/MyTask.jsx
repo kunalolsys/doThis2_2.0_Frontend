@@ -1,4 +1,11 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useSocket } from "../../context/SocketContext";
 import {
@@ -573,7 +580,8 @@ const Pagination = ({
   onPageChange,
   isLoading,
 }) => {
-  const totalPages = Math.ceil(totalItems / itemsPerPage);
+  const isAll = String(itemsPerPage).toLowerCase() === "all";
+  const totalPages = isAll ? 1 : Math.ceil(totalItems / Number(itemsPerPage));
   if (totalItems === 0) return null;
 
   return (
@@ -583,7 +591,7 @@ const Pagination = ({
         <Select
           value={String(itemsPerPage)}
           onValueChange={(val) => {
-            setItemsPerPage(Number(val));
+            setItemsPerPage(val === "all" ? "all" : Number(val));
             onPageChange(1);
           }}
           disabled={isLoading}
@@ -600,30 +608,33 @@ const Pagination = ({
           </SelectContent>
         </Select>
       </div>
-      <div className="flex items-center gap-2">
-        <span className="text-sm text-gray-700 font-medium mr-2">
-          Page <span className="font-bold">{currentPage}</span> of{" "}
-          <span className="font-bold">{totalPages || 1}</span>
-        </span>
-        <Button
-          onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-          disabled={currentPage === 1 || isLoading}
-          variant="outline"
-          size="sm"
-          className="h-8"
-        >
-          Previous
-        </Button>
-        <Button
-          onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
-          disabled={currentPage === totalPages || isLoading}
-          variant="outline"
-          size="sm"
-          className="h-8"
-        >
-          Next
-        </Button>
-      </div>
+
+      {!isAll && (
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-gray-700 font-medium mr-2">
+            Page <span className="font-bold">{currentPage}</span> of{" "}
+            <span className="font-bold">{totalPages || 1}</span>
+          </span>
+          <Button
+            onClick={() => onPageChange(Math.max(1, currentPage - 1))}
+            disabled={currentPage === 1 || isLoading}
+            variant="outline"
+            size="sm"
+            className="h-8"
+          >
+            Previous
+          </Button>
+          <Button
+            onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
+            disabled={currentPage === totalPages || isLoading}
+            variant="outline"
+            size="sm"
+            className="h-8"
+          >
+            Next
+          </Button>
+        </div>
+      )}
     </div>
   );
 };
@@ -811,7 +822,7 @@ const FilterBar = ({
     )}
   </div>
 );
-
+let persistedScrollLeft = 0;
 // --- Helper: Main Table ---
 const TodayTasksTable = ({
   tasks,
@@ -833,8 +844,35 @@ const TodayTasksTable = ({
   canUpdate,
 }) => {
   const combinedTasks = [...(tasks || []), ...(upcomingRecurringTasks || [])];
+  const wrapperRef = useRef(null);
+  useLayoutEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+
+    // Shadcn <Table> creates an inner div with overflow-auto; fallback to wrapper itself
+    const scrollEl =
+      wrapper.querySelector("[data-slot='table-container']") ||
+      wrapper.querySelector(".overflow-auto") ||
+      wrapper;
+
+    // 1. Immediately restore saved right-side scroll position
+    if (persistedScrollLeft > 0) {
+      scrollEl.scrollLeft = persistedScrollLeft;
+    }
+
+    // 2. Listen to user horizontal scrolling and save position
+    const onScroll = () => {
+      persistedScrollLeft = scrollEl.scrollLeft;
+    };
+
+    scrollEl.addEventListener("scroll", onScroll, { passive: true });
+    return () => scrollEl.removeEventListener("scroll", onScroll);
+  });
   return (
-    <div className="overflow-x-auto border rounded-lg bg-white">
+    <div
+      ref={wrapperRef}
+      className="overflow-x-auto border rounded-lg bg-white"
+    >
       <Table>
         <TableHeader className="bg-gray-50">
           <TableRow>
@@ -874,7 +912,9 @@ const TodayTasksTable = ({
                   `}
                   >
                     <TableCell>
-                      {(currentPage - 1) * itemsPerPage + index + 1}
+                      {String(itemsPerPage).toLowerCase() === "all"
+                        ? index + 1
+                        : (currentPage - 1) * Number(itemsPerPage) + index + 1}
                     </TableCell>
                     <TableCell>{task.TaskId || "-"}</TableCell>
                     <TableCell className="font-medium">
@@ -1516,12 +1556,12 @@ const MyTask = () => {
           ? new Date(task.dueDate).toLocaleDateString()
           : "-",
         Delay: task?.delay || "-",
-        "Created At": task?.createdAt
-          ? new Date(task.createdAt).toLocaleString()
-          : "-",
-        "Updated At": task?.updatedAt
-          ? new Date(task.updatedAt).toLocaleString()
-          : "-",
+        // "Created At": task?.createdAt
+        //   ? new Date(task.createdAt).toLocaleString()
+        //   : "-",
+        // "Updated At": task?.updatedAt
+        //   ? new Date(task.updatedAt).toLocaleString()
+        //   : "-",
       }));
 
       const worksheet = XLSX.utils.json_to_sheet(dataToExport);

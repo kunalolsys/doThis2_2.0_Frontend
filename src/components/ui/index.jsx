@@ -486,7 +486,8 @@ export const Pagination = ({
   onPageChange,
   isLoading,
 }) => {
-  const totalPages = Math.ceil(totalItems / itemsPerPage);
+  const isAll = String(itemsPerPage).toLowerCase() === "all";
+  const totalPages = isAll ? 1 : Math.ceil(totalItems / Number(itemsPerPage));
 
   if (totalItems === 0) {
     return null;
@@ -497,9 +498,10 @@ export const Pagination = ({
       <div className="flex items-center gap-2">
         <span className="text-sm text-gray-600">Rows per page:</span>
         <select
-          value={itemsPerPage}
+          value={String(itemsPerPage)}
           onChange={(e) => {
-            setItemsPerPage(Number(e.target.value));
+            const val = e.target.value;
+            setItemsPerPage(val.toLowerCase() === "all" ? "all" : Number(val));
             onPageChange(1);
           }}
           className="border border-gray-300 rounded px-3 py-1 text-sm bg-white"
@@ -512,26 +514,29 @@ export const Pagination = ({
           <option value={100}>100</option>
         </select>
       </div>
-      <div className="flex items-center gap-2">
-        <Button
-          onClick={() => onPageChange((p) => Math.max(1, p - 1))}
-          disabled={currentPage === 1 || isLoading}
-          variant="outline"
-        >
-          Previous
-        </Button>
-        <span className="text-sm text-gray-700 font-medium">
-          Page <span className="font-bold">{currentPage}</span> of{" "}
-          <span className="font-bold">{totalPages || 1}</span>
-        </span>
-        <Button
-          onClick={() => onPageChange((p) => Math.min(totalPages, p + 1))}
-          disabled={currentPage === totalPages || isLoading}
-          variant="outline"
-        >
-          Next
-        </Button>
-      </div>
+
+      {!isAll && (
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={() => onPageChange((p) => Math.max(1, p - 1))}
+            disabled={currentPage === 1 || isLoading}
+            variant="outline"
+          >
+            Previous
+          </Button>
+          <span className="text-sm text-gray-700 font-medium">
+            Page <span className="font-bold">{currentPage}</span> of{" "}
+            <span className="font-bold">{totalPages || 1}</span>
+          </span>
+          <Button
+            onClick={() => onPageChange((p) => Math.min(totalPages, p + 1))}
+            disabled={currentPage === totalPages || isLoading}
+            variant="outline"
+          >
+            Next
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

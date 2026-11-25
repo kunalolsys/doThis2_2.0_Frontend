@@ -206,12 +206,14 @@ const TaskTable = ({
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
   const debouncedSearch = useDebounce(searchTerm, 400);
-
-  // Trigger Backend Fetch whenever Filters / Pagination change[cite: 1]
-  useEffect(() => {
+  // 1. Add this helper inside TaskTable (right below your useEffect)
+  const triggerRefresh = (
+    overridePage = currentPage,
+    overrideLimit = itemsPerPage,
+  ) => {
     onRefreshTasks({
-      page: currentPage,
-      limit: itemsPerPage,
+      page: overridePage,
+      limit: overrideLimit,
       search: debouncedSearch,
       userId: selectedFilterUser,
       status: selectedFilterStatus,
@@ -219,6 +221,10 @@ const TaskTable = ({
       type:
         activeTabForExport === "one-time" ? "DelegationTask" : "RecurringTask",
     });
+  };
+  // Trigger Backend Fetch whenever Filters / Pagination change[cite: 1]
+  useEffect(() => {
+    triggerRefresh();
   }, [
     debouncedSearch,
     selectedFilterUser,
@@ -228,7 +234,6 @@ const TaskTable = ({
     itemsPerPage,
     activeTabForExport,
   ]);
-
   // Multiple selection states
   const [selectedOneTimeTaskIds, setSelectedOneTimeTaskIds] = useState([]);
   const [selectedRecurringTaskIds, setSelectedRecurringTaskIds] = useState([]);
@@ -580,7 +585,7 @@ const TaskTable = ({
         setIsEditOpen(false);
         setActiveTab("basic");
         setEditFileList([]);
-        onRefreshTasks({ page: currentPage, limit: itemsPerPage });
+        triggerRefresh();
       }
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to update task");
@@ -623,7 +628,7 @@ const TaskTable = ({
               `Task and ${res.data.deletedCount - 1} dependent task(s) deleted successfully`,
           );
           setIsDeleteOpen(false);
-          onRefreshTasks({ page: currentPage, limit: itemsPerPage });
+          triggerRefresh();
         }
       } else {
         const res = await api.delete(
@@ -632,7 +637,7 @@ const TaskTable = ({
         if (res.data?.success) {
           toast.success("Task deleted successfully");
           setIsDeleteOpen(false);
-          onRefreshTasks({ page: currentPage, limit: itemsPerPage });
+          triggerRefresh();
         }
       }
     } catch (err) {
@@ -650,7 +655,7 @@ const TaskTable = ({
         toast.success(
           newStatus ? "Task marked as Completed" : "Task marked as Incomplete",
         );
-        onRefreshTasks({ page: currentPage, limit: itemsPerPage });
+        triggerRefresh();
       }
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to update status");
@@ -690,7 +695,7 @@ const TaskTable = ({
         toast.success(res.data.message || "Task reassigned successfully");
         setIsReassignOpen(false);
         setReassignTask(null);
-        onRefreshTasks({ page: currentPage, limit: itemsPerPage });
+        triggerRefresh();
       }
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to reassign task");
@@ -918,7 +923,7 @@ const TaskTable = ({
         setImportError(null);
         setErrorFileUrl(null);
       }
-      onRefreshTasks({ page: currentPage, limit: itemsPerPage });
+      triggerRefresh();
     } catch (error) {
       setImportError(
         error.response?.data?.message || "Failed to import tasks.",
@@ -1178,7 +1183,7 @@ const TaskTable = ({
           }
           toast.success("Selected tasks deleted successfully");
           setSelectedOneTimeTaskIds([]);
-          onRefreshTasks({ page: currentPage, limit: itemsPerPage });
+          triggerRefresh();
         } catch (error) {
           toast.error(
             error.response?.data?.message || "Failed to delete tasks",
@@ -1225,7 +1230,7 @@ const TaskTable = ({
           }
           toast.success("Selected tasks deleted successfully");
           setSelectedRecurringTaskIds([]);
-          onRefreshTasks({ page: currentPage, limit: itemsPerPage });
+          triggerRefresh();
         } catch (error) {
           toast.error(
             error.response?.data?.message || "Failed to delete tasks",
@@ -1249,9 +1254,7 @@ const TaskTable = ({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() =>
-                onRefreshTasks({ page: currentPage, limit: itemsPerPage })
-              }
+              onClick={() => triggerRefresh()}
               className="text-gray-500"
             >
               Refresh List
@@ -1264,6 +1267,8 @@ const TaskTable = ({
           defaultValue="one-time"
           onValueChange={(val) => {
             setActiveTabForExport(val);
+            setSelectedOneTimeTaskIds([]);
+            setSelectedRecurringTaskIds([]);
             setCurrentPage(1);
           }}
         >
@@ -1523,7 +1528,11 @@ const TaskTable = ({
                           )}
                           {columns.find((c) => c.key === "sr")?.visible && (
                             <TableCell>
-                              {(currentPage - 1) * itemsPerPage + i + 1}
+                              {String(itemsPerPage).toLowerCase() === "all"
+                                ? i + 1
+                                : (currentPage - 1) * Number(itemsPerPage) +
+                                  i +
+                                  1}
                             </TableCell>
                           )}
                           {columns.find((c) => c.key === "taskId")?.visible && (
@@ -1912,7 +1921,11 @@ const TaskTable = ({
                           {recurringColumns.find((c) => c.key === "sr")
                             ?.visible && (
                             <TableCell>
-                              {(currentPage - 1) * itemsPerPage + i + 1}
+                              {String(itemsPerPage).toLowerCase() === "all"
+                                ? i + 1
+                                : (currentPage - 1) * Number(itemsPerPage) +
+                                  i +
+                                  1}
                             </TableCell>
                           )}
                           {recurringColumns.find((c) => c.key === "taskId")
