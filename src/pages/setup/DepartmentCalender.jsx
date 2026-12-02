@@ -1063,7 +1063,7 @@ const DepartmentCalender = () => {
           {deptStatus === "loading" && departments.length === 0 ? (
             <p>Loading departments...</p>
           ) : (
-            <Table>
+            <Table storageKey="departments-table">
               <TableHeader>
                 <TableRow>
                   <TableHead>DEPARTMENT</TableHead>
@@ -1332,7 +1332,7 @@ const DepartmentCalender = () => {
           {holidayStatus === "loading" && holidays.length === 0 ? (
             <p>Loading holidays...</p>
           ) : (
-            <Table>
+            <Table storageKey="holidays-table">
               <TableHeader>
                 <TableRow>
                   <TableHead>DATE</TableHead>

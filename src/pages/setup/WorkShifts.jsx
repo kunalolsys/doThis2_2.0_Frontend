@@ -438,7 +438,7 @@ const WorkShifts = () => {
           {status === "loading" && shifts.length === 0 ? (
             <p>Loading shifts...</p>
           ) : (
-            <Table>
+            <Table storageKey="work-shifts-table">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[200px]">SHIFT NAME</TableHead>

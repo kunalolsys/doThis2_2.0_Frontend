@@ -12,19 +12,27 @@ const ViewLink = ({ file, text = "View" }) => {
     return <span className="text-gray-500 text-xs">NA</span>;
   }
 
-  const getFileUrl = (file) =>
-    `${import.meta.env.VITE_API_BASE_URL}/tasks/download?filePath=${encodeURIComponent(file)}`;
+  const getFileUrl = (filePath) => {
+    const cleanPath = String(filePath)
+      .replace(/^\/+uploads\/+/i, "")
+      .replace(/^\/+/, "");
 
-  const getType = (file) => {
-    const ext = file.split(".").pop().toLowerCase();
+    return `${import.meta.env.VITE_API_BASE_URL}/tasks/download?filePath=${encodeURIComponent(cleanPath)}`;
+  };
+
+  const getType = (filePath) => {
+    const clean = String(filePath).split("?")[0];
+    const ext = clean.split(".").pop().toLowerCase();
     if (["png", "jpg", "jpeg", "gif", "webp"].includes(ext)) return "image";
     if (ext === "pdf") return "pdf";
     return "other";
   };
 
-  const toggleSelect = (file) => {
+  const toggleSelect = (filePath) => {
     setSelected((prev) =>
-      prev.includes(file) ? prev.filter((f) => f !== file) : [...prev, file],
+      prev.includes(filePath)
+        ? prev.filter((f) => f !== filePath)
+        : [...prev, filePath],
     );
   };
 
@@ -37,35 +45,44 @@ const ViewLink = ({ file, text = "View" }) => {
   };
 
   const downloadFiles = async (files) => {
-    for (const file of files) {
+    for (const filePath of files) {
       try {
-        const url = getFileUrl(file);
-
+        const url = getFileUrl(filePath);
         const response = await fetch(url);
-        const blob = await response.blob();
+
+        if (!response.ok) {
+          console.error("Download failed:", response.status, url);
+          continue;
+        }
+
+        const rawBlob = await response.blob();
+        const type = getType(filePath);
+
+        // Ensure explicit PDF MIME type if server sent octet-stream
+        const blob =
+          type === "pdf"
+            ? new Blob([rawBlob], { type: "application/pdf" })
+            : rawBlob;
 
         const blobUrl = window.URL.createObjectURL(blob);
-
         const link = document.createElement("a");
         link.href = blobUrl;
-        link.download = file.split("/").pop();
+        link.download = filePath.split("/").pop();
 
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
 
         window.URL.revokeObjectURL(blobUrl);
-
-        // 🔥 IMPORTANT DELAY (prevents browser block)
         await new Promise((res) => setTimeout(res, 500));
       } catch (err) {
         console.error("Download failed:", err);
       }
     }
   };
+
   return (
     <>
-      {/* 🔥 ONLY BUTTON */}
       <span
         className={`text-xs cursor-pointer hover:underline flex items-center gap-1 ${
           text ? "text-white-600" : "text-blue-400"
@@ -75,14 +92,12 @@ const ViewLink = ({ file, text = "View" }) => {
         <EyeOutlined /> {text ?? "View"} ({attachments.length})
       </span>
 
-      {/* 🔥 MODAL */}
       <Modal
         open={open}
         onCancel={() => setOpen(false)}
         footer={null}
         width={900}
       >
-        {/* HEADER ACTIONS */}
         <div className="flex justify-between items-center mb-4">
           <Checkbox
             checked={selected.length === attachments.length}
@@ -109,25 +124,22 @@ const ViewLink = ({ file, text = "View" }) => {
           </div>
         </div>
 
-        {/* FILE GRID */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-          {attachments.map((file, index) => {
-            const type = getType(file);
-            const url = getFileUrl(file);
+          {attachments.map((filePath, index) => {
+            const type = getType(filePath);
+            const url = getFileUrl(filePath);
 
             return (
               <div
                 key={index}
                 className="border rounded-xl p-2 relative hover:shadow"
               >
-                {/* SELECT */}
                 <Checkbox
                   className="absolute top-2 left-2 z-10"
-                  checked={selected.includes(file)}
-                  onChange={() => toggleSelect(file)}
+                  checked={selected.includes(filePath)}
+                  onChange={() => toggleSelect(filePath)}
                 />
 
-                {/* PREVIEW */}
                 {type === "image" && (
                   <img
                     src={url}
@@ -138,9 +150,9 @@ const ViewLink = ({ file, text = "View" }) => {
 
                 {type === "pdf" && (
                   <iframe
-                    src={url}
-                    title="pdf"
-                    className="w-full h-32 rounded"
+                    src={`${url}#toolbar=0`}
+                    title={`pdf-${index}`}
+                    className="w-full h-32 rounded border"
                   />
                 )}
 
@@ -150,15 +162,10 @@ const ViewLink = ({ file, text = "View" }) => {
                   </div>
                 )}
 
-                {/* FOOTER */}
-                {/* <div className="text-xs mt-2 truncate">
-                  {file.split("/").pop()}
-                </div> */}
-
                 <Button
                   size="small"
                   className="mt-1 w-full"
-                  onClick={() => downloadFiles([file])}
+                  onClick={() => downloadFiles([filePath])}
                 >
                   Download
                 </Button>

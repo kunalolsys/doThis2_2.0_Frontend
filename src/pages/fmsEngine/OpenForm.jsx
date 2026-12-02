@@ -28,6 +28,8 @@ import {
   Edit,
   Save,
   FileEdit,
+  Paperclip,
+  FileSpreadsheet,
 } from "lucide-react";
 import { Modal, Select } from "antd";
 
@@ -76,6 +78,18 @@ const FIELD_TYPES = [
   { type: "select", label: "Dropdown", icon: List, color: T.accent },
   { type: "radio", label: "Radio", icon: RadioIcon, color: T.amber },
   { type: "checkbox", label: "Checkbox", icon: CheckSquare, color: T.green },
+  {
+    type: "file",
+    label: "Attachment (≤1MB)",
+    icon: Paperclip,
+    color: T.accent,
+  },
+  {
+    type: "csv",
+    label: "CSV Bulk Trigger",
+    icon: FileSpreadsheet,
+    color: T.green,
+  },
 ];
 const typeInfo = (t) => FIELD_TYPES.find((f) => f.type === t) || FIELD_TYPES[0];
 
@@ -87,6 +101,37 @@ const fmtDate = (iso) =>
         year: "numeric",
       })
     : "—";
+
+// Simple CSV Header & Row count parser for UI preview
+const parseCsvPreview = (text) => {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return { headers: [], rowCount: 0 };
+
+  const parseLine = (line) => {
+    const result = [];
+    let current = "";
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      if (char === '"') {
+        inQuotes = !inQuotes;
+      } else if (char === "," && !inQuotes) {
+        result.push(current.trim());
+        current = "";
+      } else {
+        current += char;
+      }
+    }
+    result.push(current.trim());
+    return result.filter(Boolean);
+  };
+
+  const headers = parseLine(lines[0]);
+  return { headers, rowCount: Math.max(0, lines.length - 1) };
+};
 
 /* ─── Shared UI atoms ──────────────────────────────────────────────────────── */
 const Label = ({ children, required }) => (
@@ -476,6 +521,16 @@ const FieldCard = ({
                 Master: {field.masterSource}
               </Pill>
             )}
+            {field.fieldType === "file" && (
+              <Pill color={T.accent} bg={T.accentL} border={T.accentB}>
+                Max 1MB • Auto-Compressed
+              </Pill>
+            )}
+            {field.fieldType === "csv" && (
+              <Pill color={T.green} bg={T.greenL} border={T.greenB}>
+                Row-Wise FMS Trigger
+              </Pill>
+            )}
             {field.isRequired && (
               <Pill color={T.red} bg={T.redL} border={T.redB}>
                 Required
@@ -559,7 +614,13 @@ const FieldCard = ({
               <FocusField
                 value={field.label}
                 onChange={(e) => onChange(index, "label", e.target.value)}
-                placeholder="e.g. Full Name"
+                placeholder={
+                  field.fieldType === "csv"
+                    ? "e.g. Upload Bulk Orders CSV"
+                    : field.fieldType === "file"
+                      ? "e.g. Upload ID Proof (Max 1MB)"
+                      : "e.g. Full Name"
+                }
               />
             </div>
             <div>
@@ -571,6 +632,23 @@ const FieldCard = ({
               />
             </div>
           </div>
+
+          {field.fieldType === "csv" && (
+            <div
+              style={{
+                padding: "10px 14px",
+                background: T.greenL,
+                border: `1px solid ${T.greenB}`,
+                borderRadius: 10,
+                fontSize: 12,
+                color: T.green,
+              }}
+            >
+              When submitted with a CSV, the user will select which columns to
+              import, and the linked FMS workflow will trigger once per CSV row
+              along with all other form fields.
+            </div>
+          )}
 
           {/* Options logic for Select field */}
           {field.fieldType === "select" && (
@@ -613,7 +691,6 @@ const FieldCard = ({
                 )}
               </div>
 
-              {/* Render manual options list if STATIC */}
               {(field.optionType === "STATIC" || !field.optionType) && (
                 <div>
                   <div
@@ -777,10 +854,15 @@ const FieldCard = ({
 };
 
 /* ─── Public form preview renderer ────────────────────────────────────────── */
-const PublicFormField = ({ field, value, onChange }) => {
+const PublicFormField = ({ field, value, onChange, showToast }) => {
   const [f, setF] = useState(false);
   const [masterOptions, setMasterOptions] = useState([]);
   const [loadingMaster, setLoadingMaster] = useState(false);
+
+  // CSV Column Selection State
+  const [csvHeaders, setCsvHeaders] = useState([]);
+  const [selectedHeaders, setSelectedHeaders] = useState([]);
+  const [csvRowCount, setCsvRowCount] = useState(0);
 
   const info = typeInfo(field.fieldType);
   const Icon = info.icon;
@@ -816,8 +898,208 @@ const PublicFormField = ({ field, value, onChange }) => {
     }
   }, [field.fieldType, field.optionType, field.masterSource]);
 
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      onChange(null);
+      return;
+    }
+    if (file.size > 1 * 1024 * 1024) {
+      if (showToast) {
+        showToast("Attachment size cannot exceed 1MB!", "error");
+      }
+      e.target.value = "";
+      onChange(null);
+      return;
+    }
+    onChange(file);
+  };
+
+  const handleCsvChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setCsvHeaders([]);
+      setSelectedHeaders([]);
+      setCsvRowCount(0);
+      onChange(null);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const text = evt.target?.result || "";
+      const { headers, rowCount } = parseCsvPreview(text);
+      setCsvHeaders(headers);
+      setSelectedHeaders(headers); // Select all headers by default
+      setCsvRowCount(rowCount);
+      onChange({ file, selectedHeaders: headers, rowCount });
+    };
+    reader.readAsText(file);
+  };
+
+  const toggleCsvHeader = (header) => {
+    const updated = selectedHeaders.includes(header)
+      ? selectedHeaders.filter((h) => h !== header)
+      : [...selectedHeaders, header];
+    setSelectedHeaders(updated);
+    if (value?.file) {
+      onChange({ ...value, selectedHeaders: updated });
+    }
+  };
+
   const inner = () => {
     switch (field.fieldType) {
+      case "file":
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <label
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 6,
+                padding: "18px 16px",
+                border: `2px dashed ${value ? T.greenB : T.border2}`,
+                borderRadius: 12,
+                background: value ? T.greenL : T.surf,
+                cursor: "pointer",
+                transition: "all 0.15s",
+                textAlign: "center",
+              }}
+            >
+              <Paperclip size={20} color={value ? T.green : T.accent} />
+              <div style={{ fontSize: 13, fontWeight: 600, color: T.text }}>
+                {value instanceof File
+                  ? value.name
+                  : "Click to upload attachment"}
+              </div>
+              <div style={{ fontSize: 11, color: T.muted }}>
+                {value instanceof File
+                  ? `${(value.size / 1024).toFixed(1)} KB • Ready to upload`
+                  : "Max file size: 1MB (Images are auto-compressed on server)"}
+              </div>
+              <input
+                type="file"
+                accept="image/*,.pdf,.doc,.docx,.xls,.xlsx"
+                onChange={handleFileChange}
+                style={{ display: "none" }}
+              />
+            </label>
+
+            {value instanceof File && (
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "6px 12px",
+                  background: T.card,
+                  border: `1px solid ${T.border}`,
+                  borderRadius: 8,
+                  fontSize: 12,
+                }}
+              >
+                <span style={{ color: T.green, fontWeight: 600 }}>
+                  ✓ File attached
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onChange(null)}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: T.red,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    fontSize: 12,
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+          </div>
+        );
+
+      case "csv":
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              onChange={handleCsvChange}
+              style={{ ...inputStyle, padding: "8px 12px" }}
+            />
+            {csvHeaders.length > 0 && (
+              <div
+                style={{
+                  background: T.surf,
+                  border: `1px solid ${T.border}`,
+                  borderRadius: 10,
+                  padding: "12px 14px",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: 8,
+                  }}
+                >
+                  <span
+                    style={{ fontSize: 12, fontWeight: 700, color: T.text }}
+                  >
+                    Select CSV Columns to Import:
+                  </span>
+                  <Pill color={T.green} bg={T.greenL} border={T.greenB}>
+                    {csvRowCount} Rows → {csvRowCount} FMS Triggers
+                  </Pill>
+                </div>
+
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: 8,
+                  }}
+                >
+                  {csvHeaders.map((header) => {
+                    const isChecked = selectedHeaders.includes(header);
+                    return (
+                      <label
+                        key={header}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
+                          padding: "6px 10px",
+                          borderRadius: 8,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          background: isChecked ? T.accentL : T.card,
+                          border: `1px solid ${isChecked ? T.accentB : T.border2}`,
+                          color: isChecked ? T.accent : T.text2,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleCsvHeader(header)}
+                          style={{ accentColor: T.accent }}
+                        />
+                        {header}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+
       case "textarea":
         return (
           <textarea
@@ -985,7 +1267,6 @@ export default function OpenFormBuilder() {
   const currentUser = useSelector((state) => state.users.currentUser);
   const { permissions, isSuper } = useSelector((state) => state.permissions);
 
-  // Destructure clean capability flags
   const { canCreate, canRead, canUpdate, canDelete } = getSubmodulePermissions(
     permissions,
     "form_builder",
@@ -1051,7 +1332,7 @@ export default function OpenFormBuilder() {
   const fetchForms = async () => {
     try {
       const res = await api.post("/open-forms/get-forms", {
-        role: currentUser?.role?.name, // 👈 Added role in request body
+        role: currentUser?.role?.name,
       });
       setForms(res.data?.data || []);
     } catch {
@@ -1059,7 +1340,6 @@ export default function OpenFormBuilder() {
     }
   };
 
-  // 🟢 Separate Draft & Published Forms List
   const publishedForms = useMemo(
     () => forms.filter((f) => f.status === "published"),
     [forms],
@@ -1202,23 +1482,75 @@ export default function OpenFormBuilder() {
 
   const handleSubmit = async () => {
     if (!selectedForm) return;
-    const missing = selectedForm.fields.filter(
-      (f) => f.isRequired && !submissionData[f.fieldId],
-    );
-    if (missing.length) {
-      showToast(
-        `Please fill: ${missing.map((f) => f.label).join(", ")}`,
-        "error",
-      );
-      return;
+
+    // Validate required fields (including file & csv)
+    for (const f of selectedForm.fields) {
+      const val = submissionData[f.fieldId];
+      if (f.fieldType === "csv") {
+        if (f.isRequired && (!val || !val.file)) {
+          showToast(`Please upload CSV file for: ${f.label}`, "error");
+          return;
+        }
+        if (
+          val?.file &&
+          (!val.selectedHeaders || val.selectedHeaders.length === 0)
+        ) {
+          showToast(`Select at least one CSV column for: ${f.label}`, "error");
+          return;
+        }
+      } else if (f.isRequired && !val) {
+        showToast(`Please fill: ${f.label}`, "error");
+        return;
+      }
     }
+
     try {
       setSubmitting(true);
-      const res = await api.post(
-        `/open-forms/${selectedForm.slug}/submit`,
-        submissionData,
+
+      const hasFiles = selectedForm.fields.some(
+        (f) => f.fieldType === "file" || f.fieldType === "csv",
       );
-      setSubmitSuccess(res.data?.instance?.instanceId || "triggered");
+
+      let res;
+      if (hasFiles) {
+        const formData = new FormData();
+        if (currentUser?.employeeCode) {
+          formData.append("employeeCode", currentUser.employeeCode);
+        }
+
+        const cleanData = {};
+        for (const f of selectedForm.fields) {
+          const val = submissionData[f.fieldId];
+          if (f.fieldType === "file" && val instanceof File) {
+            formData.append(f.fieldId, val);
+          } else if (f.fieldType === "csv" && val?.file instanceof File) {
+            formData.append(f.fieldId, val.file);
+            cleanData[`${f.fieldId}_headers`] = val.selectedHeaders || [];
+          } else {
+            cleanData[f.fieldId] = val;
+          }
+        }
+        formData.append("submissionData", JSON.stringify(cleanData));
+
+        res = await api.post(
+          `/open-forms/${selectedForm.slug}/submit`,
+          formData,
+          {
+            headers: { "Content-Type": "multipart/form-data" },
+          },
+        );
+      } else {
+        res = await api.post(`/open-forms/${selectedForm.slug}/submit`, {
+          employeeCode: currentUser?.employeeCode,
+          submissionData,
+        });
+      }
+
+      setSubmitSuccess(
+        res.data?.data?.totalInstancesTriggered
+          ? `${res.data.data.totalInstancesTriggered} FMS Workflows Triggered`
+          : res.data?.data?.instanceId || "triggered",
+      );
       setSubmissionData({});
     } catch (e) {
       showToast(e?.response?.data?.message || "Submission failed", "error");
@@ -1237,27 +1569,27 @@ export default function OpenFormBuilder() {
       id: "builder",
       label: "Form Builder",
       icon: Settings2,
-      visible: canCreate || canUpdate, // Hide if cannot create or update
+      visible: canCreate || canUpdate,
     },
     {
       id: "preview",
       label: "Preview Form",
       icon: Eye,
-      visible: canCreate || canUpdate, // Hide if cannot create or update
+      visible: canCreate || canUpdate,
     },
     {
       id: "forms",
       label: "Published Forms",
       icon: FileText,
       badge: publishedForms.length,
-      visible: canRead, // Hide if cannot view forms
+      visible: canRead,
     },
     {
       id: "drafts",
       label: "Draft Forms",
       icon: FileEdit,
       badge: draftForms.length,
-      visible: canRead || canUpdate, // Hide if cannot view or edit drafts
+      visible: canRead || canUpdate,
     },
   ];
 
@@ -1347,7 +1679,6 @@ export default function OpenFormBuilder() {
     });
   };
 
-  // Reusable Form Card renderer
   const renderFormCard = (form) => {
     const tpl = templates.find(
       (t) => t._id === (form.linkedTemplate?._id || form.linkedTemplate),
@@ -1580,11 +1911,10 @@ export default function OpenFormBuilder() {
       </div>
     );
   };
-  // 🔴 Collect all template IDs linked in existing forms (excluding current editing form)
+
   const linkedTemplateIds = useMemo(() => {
     return forms
       .map((f) => {
-        // Exclude current editing form so you can keep its selected template
         if (editingFormId && f._id === editingFormId) return null;
         return (
           f.linkedTemplate?._id || f.linkedTemplate?.id || f.linkedTemplate
@@ -1592,7 +1922,7 @@ export default function OpenFormBuilder() {
       })
       .filter(Boolean);
   }, [forms, editingFormId]);
-  // 🔄 Helper function to clear form state and start fresh
+
   const resetFormBuilder = useCallback(() => {
     setEditingFormId(null);
     setConfig({
@@ -1618,6 +1948,7 @@ export default function OpenFormBuilder() {
       },
     ]);
   }, []);
+
   return (
     <div
       style={{
@@ -1733,7 +2064,6 @@ export default function OpenFormBuilder() {
               </div>
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-              {/* ➕ Create New Form Button */}
               {canCreate && (
                 <Btn
                   variant="primary"
@@ -1876,7 +2206,7 @@ export default function OpenFormBuilder() {
                             <div
                               style={{
                                 display: "flex",
-                                justify: "space-between",
+                                justifyContent: "space-between",
                                 alignItems: "center",
                               }}
                             >
@@ -2154,7 +2484,7 @@ export default function OpenFormBuilder() {
                     margin: "0 0 8px",
                   }}
                 >
-                  Form Submitted!
+                  Form Submitted! ({submitSuccess})
                 </h2>
                 <Btn onClick={() => setSubmitSuccess(null)}>
                   Submit another response
@@ -2207,6 +2537,7 @@ export default function OpenFormBuilder() {
                       key={field.fieldId}
                       field={field}
                       value={submissionData[field.fieldId]}
+                      showToast={showToast}
                       onChange={(v) =>
                         setSubmissionData((p) => ({ ...p, [field.fieldId]: v }))
                       }

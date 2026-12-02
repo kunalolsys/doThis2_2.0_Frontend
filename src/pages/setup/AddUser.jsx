@@ -2,13 +2,16 @@ import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-
+import { Eye, EyeOff } from "lucide-react";
 import {
   addUser,
   fetchUsers,
   getUserForDrop,
 } from "../../redux/slices/user/userSlice";
-import { fetchAllDepartments, fetchDepartments } from "../../redux/slices/department/departmentSlice";
+import {
+  fetchAllDepartments,
+  fetchDepartments,
+} from "../../redux/slices/department/departmentSlice";
 import { fetchRoles } from "../../redux/slices/role/roleSlice";
 import { fetchWorkShifts } from "../../redux/slices/workShift/workShiftSlice";
 
@@ -40,7 +43,8 @@ import { Badge, Select as AntdSelect } from "antd";
 const AddUser = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const {
     users,
     dropdownUsers,
@@ -665,31 +669,67 @@ const AddUser = () => {
                 <Label htmlFor="password">
                   Password<span className="text-red-500">*</span>
                 </Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="Password"
-                  value={formik.values.password}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Password"
+                    autoComplete="new-password"
+                    readOnly
+                    onFocus={(e) => e.target.removeAttribute("readOnly")}
+                    className="pr-10"
+                    value={formik.values.password}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                    tabIndex={-1}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
                 {formik.touched.password && formik.errors.password && (
                   <span className="text-red-500 text-xs">
                     {formik.errors.password}
                   </span>
                 )}
               </div>
+
               <div className="space-y-2">
                 <Label htmlFor="confirmPassword">
                   Confirm Password<span className="text-red-500">*</span>
                 </Label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  placeholder="Confirm Password"
-                  value={formik.values.confirmPassword}
-                  onChange={formik.handleChange}
-                />
+                <div className="relative">
+                  <Input
+                    id="confirmPassword"
+                    name="confirmPassword"
+                    type={showConfirmPassword ? "text" : "password"}
+                    placeholder="Confirm Password"
+                    autoComplete="new-password"
+                    readOnly
+                    onFocus={(e) => e.target.removeAttribute("readOnly")}
+                    className="pr-10"
+                    value={formik.values.confirmPassword}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                    tabIndex={-1}
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff size={16} />
+                    ) : (
+                      <Eye size={16} />
+                    )}
+                  </button>
+                </div>
                 {formik.touched.confirmPassword &&
                   formik.errors.confirmPassword && (
                     <span className="text-red-500 text-xs">

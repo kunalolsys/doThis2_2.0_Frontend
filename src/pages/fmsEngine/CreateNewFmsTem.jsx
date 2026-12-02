@@ -150,7 +150,7 @@ const CreateNewFmsTem = () => {
         const managers = users.filter((u) => u.role?.name === "manager");
         const srManagers = users.filter((u) => u.role?.name === "sr._manager");
         const filteredUsers = users.filter((u) =>
-          ["member", "manager", "sr._manager"].includes( u.role?.name),
+          ["member", "manager", "sr._manager"].includes(u.role?.name),
         );
 
         setFilteredUser(filteredUsers);
@@ -858,7 +858,7 @@ const CreateNewFmsTem = () => {
                 </div>
 
                 <ScrollArea className="h-[400px] rounded-md border">
-                  <Table>
+                  <Table storageKey="create-new-fms-template-table">
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-[180px]">Task Id</TableHead>

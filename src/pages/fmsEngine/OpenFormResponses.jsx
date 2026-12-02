@@ -536,7 +536,7 @@ export default function OpenFormResponses() {
           {/* High-Density Table matching FmsTemplates */}
           <div className="overflow-x-auto">
             <div className="rounded-lg border border-gray-200/50 overflow-hidden shadow-sm">
-              <Table>
+              <Table storageKey="open-form-responses-table">
                 <TableHeader className="bg-gray-50">
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="font-semibold text-sm p-3 w-12">

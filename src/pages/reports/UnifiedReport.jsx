@@ -772,7 +772,7 @@ export default function UnifiedReport() {
               User Performance Summary Matrix ({filteredUserSummary.length})
             </span>
             <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-              <Table>
+              <Table storageKey="user-performance-matrix">
                 <TableHeader className="bg-gray-50">
                   <TableRow>
                     <TableHead className="text-xs font-bold">

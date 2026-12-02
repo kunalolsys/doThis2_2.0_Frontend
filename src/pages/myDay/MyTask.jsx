@@ -873,7 +873,7 @@ const TodayTasksTable = ({
       ref={wrapperRef}
       className="overflow-x-auto border rounded-lg bg-white"
     >
-      <Table>
+      <Table storageKey="my-tasks-table">
         <TableHeader className="bg-gray-50">
           <TableRow>
             <TableHead>Sr. No.</TableHead>
@@ -1043,7 +1043,7 @@ const TodayTasksTable = ({
       }
     `}
                           >
-                            {assignedByUser.role?.name}
+                            {formatLabel(assignedByUser.role?.name)}
                           </span>
                         )}
                       </div>
@@ -1070,7 +1070,7 @@ const TodayTasksTable = ({
       }
     `}
                           >
-                            {assignedToUser.role?.name}
+                            {formatLabel(assignedToUser.role?.name)}
                           </span>
                         )}
                       </div>

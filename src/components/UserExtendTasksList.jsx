@@ -224,7 +224,7 @@ const UserExtendTasksList = () => {
 
           {/* Table */}
           <div className="overflow-x-auto border rounded-lg">
-            <Table>
+            <Table storageKey="task-list-table-approvals">
               <TableHeader className="bg-gray-50">
                 <TableRow>
                   <TableHead className="w-16">Sr. No.</TableHead>

@@ -1135,7 +1135,7 @@ const PCView = () => {
                           : "bg-gray-100 text-gray-700"
                 }`}
               >
-                {assignedByUser.role?.name}
+                {formatLabel(assignedByUser.role?.name)}
               </span>
             )}
           </div>
@@ -1160,7 +1160,7 @@ const PCView = () => {
                           : "bg-gray-100 text-gray-700"
                 }`}
               >
-                {assignedToUser.role?.name}
+                {formatLabel(assignedToUser.role?.name)}
               </span>
             )}
           </div>

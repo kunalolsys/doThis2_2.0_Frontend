@@ -466,7 +466,7 @@ export default function BucketListingPage() {
       {/* ====================================================== */}
 
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-        <Table>
+        <Table storageKey="bucket-listing-table">
           <TableHeader className="bg-slate-50/80">
             <TableRow className="hover:bg-slate-50/80">
               <TableHead className="h-12 pl-6 text-xs font-medium text-slate-500 uppercase tracking-wide">

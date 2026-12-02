@@ -561,7 +561,7 @@ const Users = () => {
               ) : (
                 roles.map((role) => (
                   <SelectItem key={role._id} value={role._id}>
-                    {role.displayName||role.name}
+                    {role.displayName || role.name}
                   </SelectItem>
                 ))
               )}
@@ -590,7 +590,7 @@ const Users = () => {
 
         {/* --- Users Table --- */}
         <div className="overflow-x-auto">
-          <Table>
+          <Table storageKey="users-table">
             <TableHeader>
               <TableRow>
                 {/* <TableHead>Sr. No.</TableHead> */}

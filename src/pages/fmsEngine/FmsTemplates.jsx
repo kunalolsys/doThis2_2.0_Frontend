@@ -508,7 +508,7 @@ const FmsTemplates = () => {
         <CardContent className="pt-4">
           <div className="overflow-x-auto">
             <div className="rounded-lg border border-gray-200/50 overflow-hidden shadow-sm">
-              <Table>
+              <Table storageKey="fms-templates-table">
                 <TableHeader className="bg-gray-50">
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="font-semibold text-sm p-3">

@@ -343,7 +343,7 @@ const UpcomingOngoingFms = () => {
             {/* --- Upcoming FMSs Tab --- */}
             <TabsContent value="upcoming" className="mt-4">
               <div className="overflow-x-auto">
-                <Table>
+                <Table storageKey="fms-upcoming-ongoing-table">
                   <FmsTableHeader />
                   <TableBody>
                     {Array.isArray(upcomingFMS) && upcomingFMS.length > 0 ? (
@@ -447,7 +447,7 @@ const UpcomingOngoingFms = () => {
             {/* --- Ongoing FMSs Tab --- */}
             <TabsContent value="ongoing" className="mt-4">
               <div className="overflow-x-auto">
-                <Table>
+                <Table storageKey="fms-upcoming-ongoing-table">
                   <FmsTableHeader />
                   <TableBody>
                     {Array.isArray(onGoingFMS) && onGoingFMS.length > 0 ? (
@@ -553,7 +553,7 @@ const UpcomingOngoingFms = () => {
             {/* --- Completed FMSs Tab --- */}
             <TabsContent value="completed" className="mt-4">
               <div className="overflow-x-auto">
-                <Table>
+                <Table storageKey="fms-upcoming-ongoing-table">
                   <FmsTableHeader />
                   <TableBody>
                     {Array.isArray(completedFMS) && completedFMS.length > 0 ? (
@@ -658,7 +658,7 @@ const UpcomingOngoingFms = () => {
             {/* On Hold FMS's Tab */}
             <TabsContent value="onhold" className="mt-4">
               <div className="overflow-x-auto">
-                <Table>
+                <Table storageKey="fms-upcoming-ongoing-table">
                   <FmsTableHeader />
                   <TableBody>
                     {Array.isArray(onHoldFMS) && onHoldFMS.length > 0 ? (
@@ -763,7 +763,7 @@ const UpcomingOngoingFms = () => {
             {/* Stopped FMS's Tab */}
             <TabsContent value="stopped" className="mt-4">
               <div className="overflow-x-auto">
-                <Table>
+                <Table storageKey="fms-upcoming-ongoing-table">
                   <FmsTableHeader />
                   <TableBody>
                     {Array.isArray(stoppedFMS) && stoppedFMS.length > 0 ? (
@@ -868,7 +868,7 @@ const UpcomingOngoingFms = () => {
             {/* Terminated FMS's Tab */}
             <TabsContent value="terminated" className="mt-4">
               <div className="overflow-x-auto">
-                <Table>
+                <Table storageKey="fms-upcoming-ongoing-table">
                   <FmsTableHeader />
                   <TableBody>
                     {Array.isArray(terminatedFMS) &&

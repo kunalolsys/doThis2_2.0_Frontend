@@ -517,7 +517,7 @@ const MisReports = () => {
         </div>
 
         <div className="overflow-x-auto">
-          <Table>
+          <Table storageKey="mis-report-table">
             <TableHeader className="bg-gray-50">
               <TableRow>
                 <TableHead className="min-w-[60px]">Sr. No.</TableHead>

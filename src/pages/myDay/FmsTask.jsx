@@ -922,19 +922,26 @@ const TodayTasksTable = ({
 
   return (
     <div className="overflow-x-auto border rounded-lg bg-white">
-      <Table>
+      <Table storageKey="task-list-table">
+        {" "}
         <TableHeader className="bg-gray-50">
           <TableRow>
             <TableHead>Sr. No.</TableHead>
             <TableHead>Task Title</TableHead>
-            {tableColumns.map(([key, colMeta]) => (
-              <TableHead
-                key={key}
-                className="font-semibold text-blue-700 whitespace-nowrap"
-              >
-                {colMeta.label}
-              </TableHead>
-            ))}
+            {tableColumns
+              .filter(
+                ([key, colMeta]) =>
+                  colMeta?.fieldType !== "csv" &&
+                  !colMeta?.label?.toLowerCase().includes("csv"),
+              )
+              .map(([key, colMeta]) => (
+                <TableHead
+                  key={key}
+                  className="font-semibold text-blue-700 whitespace-nowrap"
+                >
+                  {colMeta.label}
+                </TableHead>
+              ))}
             <TableHead>Description</TableHead>
             <TableHead>Due Date & Time</TableHead>
             <TableHead>Frequency</TableHead>
@@ -943,7 +950,6 @@ const TodayTasksTable = ({
             {canUpdate && <TableHead>Actions</TableHead>}{" "}
           </TableRow>
         </TableHeader>
-
         <TableBody>
           {combinedTasks.length > 0 ? (
             combinedTasks.map((task, index) => {
@@ -1043,26 +1049,50 @@ const TodayTasksTable = ({
                       </div>
                     </TableCell>
 
-                    {tableColumns.map(([key, colMeta]) => {
-                      const rawData = task?.submissionData?.[key];
+                    {tableColumns
+                      .filter(
+                        ([key, colMeta]) =>
+                          colMeta?.fieldType !== "csv" &&
+                          !colMeta?.label?.toLowerCase().includes("csv"),
+                      )
+                      .map(([key, colMeta]) => {
+                        const rawData = task?.submissionData?.[key];
 
-                      let cellVal = "-";
-                      if (rawData && typeof rawData === "object") {
-                        cellVal =
-                          rawData.value !== undefined ? rawData.value : "-";
-                      } else if (rawData !== undefined && rawData !== null) {
-                        cellVal = rawData;
-                      }
+                        let cellVal = "-";
+                        if (
+                          rawData &&
+                          typeof rawData === "object" &&
+                          !Array.isArray(rawData)
+                        ) {
+                          cellVal =
+                            rawData.value !== undefined ? rawData.value : "-";
+                        } else if (rawData !== undefined && rawData !== null) {
+                          cellVal = rawData;
+                        }
 
-                      return (
-                        <TableCell
-                          key={key}
-                          className="whitespace-nowrap font-medium text-gray-700"
-                        >
-                          {renderCellValue(cellVal, colMeta.fieldType)}
-                        </TableCell>
-                      );
-                    })}
+                        // Check if this column is a file attachment
+                        const isFileField = colMeta?.fieldType === "file";
+                        const fileList = isFileField
+                          ? Array.isArray(cellVal)
+                            ? cellVal
+                            : cellVal && cellVal !== "-"
+                              ? [cellVal]
+                              : []
+                          : [];
+
+                        return (
+                          <TableCell
+                            key={key}
+                            className="whitespace-nowrap font-medium text-gray-700"
+                          >
+                            {isFileField ? (
+                              <ViewLink file={fileList} />
+                            ) : (
+                              renderCellValue(cellVal, colMeta.fieldType)
+                            )}
+                          </TableCell>
+                        );
+                      })}
 
                     <TableCell>
                       <Button

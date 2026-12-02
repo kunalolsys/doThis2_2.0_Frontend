@@ -457,7 +457,7 @@ export default function UserTaskDetails() {
 
           {/* User Specific Tasks Table */}
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-            <Table>
+            <Table storageKey="user-task-details-table">
               <TableHeader className="bg-gray-50">
                 <TableRow>
                   <TableHead className="text-xs font-bold w-12">#</TableHead>

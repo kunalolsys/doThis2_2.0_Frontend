@@ -8,6 +8,8 @@ import {
   LogOut,
   Upload,
   FileSpreadsheet,
+  Paperclip,
+  X,
 } from "lucide-react";
 import axios from "axios";
 import { useParams } from "react-router-dom";
@@ -35,6 +37,37 @@ const T = {
   input: "#ffffff",
 };
 
+// Parse CSV headers and row count on the client
+const parseCsvPreview = (text) => {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return { headers: [], rowCount: 0 };
+
+  const parseLine = (line) => {
+    const result = [];
+    let current = "";
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      if (char === '"') {
+        inQuotes = !inQuotes;
+      } else if (char === "," && !inQuotes) {
+        result.push(current.trim());
+        current = "";
+      } else {
+        current += char;
+      }
+    }
+    result.push(current.trim());
+    return result.filter(Boolean);
+  };
+
+  const headers = parseLine(lines[0]);
+  return { headers, rowCount: Math.max(0, lines.length - 1) };
+};
+
 // Component to handle individual dynamic select/dropdown fields
 const DynamicSelectField = ({ field, value, onChange, error, commonStyle }) => {
   const [masterOptions, setMasterOptions] = useState([]);
@@ -44,7 +77,6 @@ const DynamicSelectField = ({ field, value, onChange, error, commonStyle }) => {
     if (field.optionType === "MASTER" && field.masterSource) {
       setLoadingOptions(true);
 
-      // Load API token from environment variable
       const token = import.meta.env.VITE_SUVIDHA_API_TOKEN;
 
       axios
@@ -55,12 +87,10 @@ const DynamicSelectField = ({ field, value, onChange, error, commonStyle }) => {
           },
         })
         .then((res) => {
-          // 1. Normalize array structure
           const rawList = Array.isArray(res.data)
             ? res.data
             : res.data?.data || res.data?.options || [];
 
-          // 2. Extract string values and eliminate empty / null / blank strings
           const cleanOptions = rawList
             .map((item) => {
               if (typeof item === "string") return item.trim();
@@ -75,11 +105,9 @@ const DynamicSelectField = ({ field, value, onChange, error, commonStyle }) => {
               }
               return "";
             })
-            .filter((name) => name !== ""); // 🛑 Filter out empty options
+            .filter((name) => name !== "");
 
-          // 3. Keep unique values only
           const uniqueOptions = [...new Set(cleanOptions)];
-
           setMasterOptions(uniqueOptions);
         })
         .catch((err) => {
@@ -135,6 +163,177 @@ const DynamicSelectField = ({ field, value, onChange, error, commonStyle }) => {
   );
 };
 
+// Dedicated CSV Field Component with Header Extraction & Selection
+const CsvUploadField = ({ field, value, onChange, error }) => {
+  const [csvHeaders, setCsvHeaders] = useState([]);
+  const [selectedHeaders, setSelectedHeaders] = useState([]);
+  const [csvRowCount, setCsvRowCount] = useState(0);
+
+  // Sync reset when form clears after submission
+  useEffect(() => {
+    if (!value) {
+      setCsvHeaders([]);
+      setSelectedHeaders([]);
+      setCsvRowCount(0);
+    }
+  }, [value]);
+
+  const handleCsvFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setCsvHeaders([]);
+      setSelectedHeaders([]);
+      setCsvRowCount(0);
+      onChange(null);
+      return;
+    }
+
+    if (file.size > 1 * 1024 * 1024) {
+      toast.error("CSV file size cannot exceed 1MB");
+      e.target.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const text = evt.target?.result || "";
+      const { headers, rowCount } = parseCsvPreview(text);
+      if (headers.length === 0) {
+        toast.error("Could not detect any headers in this CSV file");
+        return;
+      }
+      setCsvHeaders(headers);
+      setSelectedHeaders(headers); // Select all headers by default
+      setCsvRowCount(rowCount);
+      onChange({ file, selectedHeaders: headers, rowCount });
+    };
+    reader.readAsText(file);
+  };
+
+  const toggleHeader = (header) => {
+    const updated = selectedHeaders.includes(header)
+      ? selectedHeaders.filter((h) => h !== header)
+      : [...selectedHeaders, header];
+    setSelectedHeaders(updated);
+    if (value?.file) {
+      onChange({ ...value, selectedHeaders: updated });
+    }
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <label
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 6,
+          padding: "20px 16px",
+          borderRadius: 14,
+          border: `2px dashed ${
+            error ? T.red : value?.file ? T.greenB : T.border
+          }`,
+          background: value?.file ? T.greenL : "#f8fafc",
+          cursor: "pointer",
+          textAlign: "center",
+          transition: "all 0.2s",
+        }}
+      >
+        <FileSpreadsheet size={24} color={value?.file ? T.green : T.accent} />
+        <div style={{ fontSize: 14, fontWeight: 700, color: T.text }}>
+          {value?.file ? value.file.name : "Click to upload CSV file"}
+        </div>
+        <div style={{ fontSize: 12, color: T.muted }}>
+          {value?.file
+            ? `${csvRowCount} data rows detected • ${(
+                value.file.size / 1024
+              ).toFixed(1)} KB`
+            : "Upload a .csv file (Max 1MB) to trigger workflow per row"}
+        </div>
+        <input
+          type="file"
+          accept=".csv,text/csv"
+          onChange={handleCsvFile}
+          style={{ display: "none" }}
+        />
+      </label>
+
+      {csvHeaders.length > 0 && (
+        <div
+          style={{
+            padding: "14px 16px",
+            borderRadius: 14,
+            background: "#f8fafc",
+            border: `1px solid ${T.border}`,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginBottom: 10,
+              flexWrap: "wrap",
+              gap: 8,
+            }}
+          >
+            <span style={{ fontSize: 12, fontWeight: 700, color: T.text }}>
+              Select CSV Columns to Include:
+            </span>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                padding: "3px 10px",
+                borderRadius: 20,
+                background: T.greenL,
+                color: T.green,
+                border: `1px solid ${T.greenB}`,
+              }}
+            >
+              {csvRowCount} Rows → {csvRowCount} FMS Triggers
+            </span>
+          </div>
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {csvHeaders.map((header) => {
+              const checked = selectedHeaders.includes(header);
+              return (
+                <label
+                  key={header}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "6px 12px",
+                    borderRadius: 10,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    background: checked ? T.accentL : "#ffffff",
+                    border: `1px solid ${checked ? T.accentB : T.border}`,
+                    color: checked ? T.accent : T.muted,
+                    transition: "all 0.15s",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleHeader(header)}
+                    style={{ accentColor: T.accent }}
+                  />
+                  {header}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 export default function PublicOpenForm({
   slug: propSlug,
   propEmployeeCode,
@@ -158,8 +357,7 @@ export default function PublicOpenForm({
   const [submitSuccess, setSubmitSuccess] = useState(null);
   const [errors, setErrors] = useState({});
 
-  // Toggle between "manual" and "import" modes
-  const [submissionMode, setSubmissionMode] = useState("manual"); // 'manual' | 'import'
+  const [submissionMode, setSubmissionMode] = useState("manual");
 
   // FETCH FORM
   useEffect(() => {
@@ -169,9 +367,7 @@ export default function PublicOpenForm({
   const fetchForm = async () => {
     try {
       setLoading(true);
-
       const res = await axios.get(`${API}/open-forms/${slug}`);
-
       setForm(res.data.data);
     } catch (err) {
       console.error(err);
@@ -212,6 +408,26 @@ export default function PublicOpenForm({
 
   // VALIDATION
   const validateField = (field, value) => {
+    if (field.fieldType === "csv") {
+      if (field.isRequired && (!value || !value.file)) {
+        return `${field.label} is required`;
+      }
+      if (value?.file && (!value.selectedHeaders || value.selectedHeaders.length === 0)) {
+        return `Please select at least one column from ${field.label}`;
+      }
+      if (value?.file && value.rowCount === 0) {
+        return `Uploaded CSV file has no data rows`;
+      }
+      return null;
+    }
+
+    if (field.fieldType === "file") {
+      if (field.isRequired && !(value instanceof File)) {
+        return `${field.label} is required`;
+      }
+      return null;
+    }
+
     if (field.isRequired) {
       if (
         value === undefined ||
@@ -276,23 +492,61 @@ export default function PublicOpenForm({
       setConfirmOpen(false);
       setSubmitting(true);
 
-      const res = await axios.post(`${API}/open-forms/${slug}/submit`, {
-        employeeCode,
-        submissionData,
-      });
+      const hasFilesOrCsv = form.fields.some(
+        (f) => f.fieldType === "file" || f.fieldType === "csv",
+      );
+
+      let res;
+      if (hasFilesOrCsv) {
+        const formData = new FormData();
+        formData.append("employeeCode", employeeCode);
+
+        const cleanData = {};
+        for (const f of form.fields) {
+          const val = submissionData[f.fieldId];
+          if (f.fieldType === "file" && val instanceof File) {
+            formData.append(f.fieldId, val);
+          } else if (f.fieldType === "csv" && val?.file instanceof File) {
+            formData.append(f.fieldId, val.file);
+            cleanData[`${f.fieldId}_headers`] = val.selectedHeaders || [];
+          } else {
+            cleanData[f.fieldId] = val;
+          }
+        }
+        formData.append("submissionData", JSON.stringify(cleanData));
+
+        res = await axios.post(`${API}/open-forms/${slug}/submit`, formData, {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        });
+      } else {
+        res = await axios.post(`${API}/open-forms/${slug}/submit`, {
+          employeeCode,
+          submissionData,
+        });
+      }
 
       const submissionId =
         res?.data?.data?.submission?._id ||
         res?.data?.data?._id ||
         res?.data?.data?.submissionId;
 
+      const triggeredCount = res?.data?.data?.totalInstancesTriggered;
+
       setSubmitSuccess(
-        res?.data?.data?.triggeredInstance?.instanceId || "Submitted",
+        triggeredCount
+          ? `${triggeredCount} Workflows Triggered`
+          : res?.data?.data?.triggeredInstance?.instanceId || "Submitted",
       );
       setSubmissionData({});
-      toast.success("Form submitted successfully");
+      setErrors({});
+      toast.success(
+        triggeredCount
+          ? `Success! ${triggeredCount} FMS workflows triggered from CSV.`
+          : "Form submitted successfully",
+      );
 
-      // FMS Callback
       if (onFormSubmitted) {
         onFormSubmitted({
           submissionId,
@@ -321,6 +575,126 @@ export default function PublicOpenForm({
     };
 
     switch (field.fieldType) {
+      case "file": {
+        const attachedFile = submissionData[field.fieldId];
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <label
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 6,
+                padding: "20px 16px",
+                borderRadius: 14,
+                border: `2px dashed ${
+                  errors[field.fieldId]
+                    ? T.red
+                    : attachedFile instanceof File
+                      ? T.greenB
+                      : T.border
+                }`,
+                background: attachedFile instanceof File ? T.greenL : "#f8fafc",
+                cursor: "pointer",
+                textAlign: "center",
+                transition: "all 0.2s",
+              }}
+            >
+              <Paperclip
+                size={22}
+                color={attachedFile instanceof File ? T.green : T.accent}
+              />
+              <div style={{ fontSize: 14, fontWeight: 700, color: T.text }}>
+                {attachedFile instanceof File
+                  ? attachedFile.name
+                  : field.placeholder || "Click to upload attachment"}
+              </div>
+              <div style={{ fontSize: 12, color: T.muted }}>
+                {attachedFile instanceof File
+                  ? `${(attachedFile.size / 1024).toFixed(1)} KB • Ready to upload`
+                  : "Maximum file size: 1MB (Images are auto-compressed)"}
+              </div>
+              <input
+                type="file"
+                accept="image/*,.pdf,.doc,.docx,.xls,.xlsx"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  if (file.size > 1 * 1024 * 1024) {
+                    toast.error("Attachment size cannot exceed 1MB!");
+                    e.target.value = "";
+                    return;
+                  }
+                  setErrors((prev) => ({ ...prev, [field.fieldId]: null }));
+                  setSubmissionData((p) => ({
+                    ...p,
+                    [field.fieldId]: file,
+                  }));
+                }}
+                style={{ display: "none" }}
+              />
+            </label>
+
+            {attachedFile instanceof File && (
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "8px 14px",
+                  borderRadius: 10,
+                  background: "#ffffff",
+                  border: `1px solid ${T.border}`,
+                  fontSize: 12,
+                }}
+              >
+                <span style={{ color: T.green, fontWeight: 700 }}>
+                  ✓ Attachment selected
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSubmissionData((p) => ({
+                      ...p,
+                      [field.fieldId]: null,
+                    }))
+                  }
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: T.red,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 4,
+                  }}
+                >
+                  <X size={14} /> Remove
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      case "csv":
+        return (
+          <CsvUploadField
+            field={field}
+            value={submissionData[field.fieldId]}
+            error={errors[field.fieldId]}
+            onChange={(val) => {
+              setErrors((prev) => ({ ...prev, [field.fieldId]: null }));
+              setSubmissionData((p) => ({
+                ...p,
+                [field.fieldId]: val,
+              }));
+            }}
+          />
+        );
+
       case "textarea":
         return (
           <textarea
@@ -903,17 +1277,14 @@ export default function PublicOpenForm({
 
                 {/* CONDITIONAL SCREEN RENDER */}
                 {submissionMode === "import" ? (
-                  /* BULK IMPORT SCREEN — EXPLICITLY WAITS FOR USER TO CLICK DONE BUTTON BEFORE RETURNING TO MANUAL TAB */
                   <FormBulkImport
                     formSlug={slug}
                     formName={slug}
                     onDone={() => {
-                      // refetch?.();
                       setSubmissionMode("manual");
                     }}
                   />
                 ) : (
-                  /* MANUAL FORM SUBMISSION SCREEN */
                   <>
                     {/* FORM FIELDS */}
                     <div
@@ -1014,7 +1385,8 @@ export default function PublicOpenForm({
                 )}
               </>
             )}
-            {/* Confirm Box - 100% Clickable inside any Modal */}
+
+            {/* Confirm Box */}
             {confirmOpen && (
               <div className="fixed inset-0 z-[999999] bg-black/60 flex items-center justify-center p-4">
                 <div className="bg-white rounded-2xl p-5 w-full max-w-sm shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in duration-150">
