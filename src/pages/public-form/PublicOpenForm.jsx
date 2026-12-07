@@ -15,7 +15,7 @@ import axios from "axios";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import FormBulkImport from "./FormBulkImport";
-
+import * as XLSX from "xlsx";
 const API = import.meta.env.VITE_API_BASE_URL;
 
 const T = {
@@ -164,6 +164,7 @@ const DynamicSelectField = ({ field, value, onChange, error, commonStyle }) => {
 };
 
 // Dedicated CSV Field Component with Header Extraction & Selection
+// Dedicated CSV / Excel Field Component with Header Extraction & Selection
 const CsvUploadField = ({ field, value, onChange, error }) => {
   const [csvHeaders, setCsvHeaders] = useState([]);
   const [selectedHeaders, setSelectedHeaders] = useState([]);
@@ -188,26 +189,67 @@ const CsvUploadField = ({ field, value, onChange, error }) => {
       return;
     }
 
-    if (file.size > 1 * 1024 * 1024) {
-      toast.error("CSV file size cannot exceed 1MB");
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("File size cannot exceed 5MB");
       e.target.value = "";
       return;
     }
 
+    const isExcel = /\.(xlsx|xls)$/i.test(file.name);
     const reader = new FileReader();
+
     reader.onload = (evt) => {
-      const text = evt.target?.result || "";
-      const { headers, rowCount } = parseCsvPreview(text);
-      if (headers.length === 0) {
-        toast.error("Could not detect any headers in this CSV file");
-        return;
+      try {
+        let headers = [];
+        let rowCount = 0;
+
+        if (isExcel) {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: "array" });
+
+          // Pehli sheet (Main Entries) se headers aur rows nikalna ('Data' sheet ignore hogi)
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          const jsonRows = XLSX.utils.sheet_to_json(worksheet, {
+            header: 1,
+            blankrows: false,
+          });
+
+          if (jsonRows.length > 0) {
+            headers = jsonRows[0]
+              .map((h) => String(h || "").trim())
+              .filter(Boolean);
+            rowCount = Math.max(0, jsonRows.length - 1);
+          }
+        } else {
+          const text = evt.target?.result || "";
+          const parsed = parseCsvPreview(text);
+          headers = parsed.headers;
+          rowCount = parsed.rowCount;
+        }
+
+        if (headers.length === 0) {
+          toast.error("Could not detect any headers in this file");
+          e.target.value = "";
+          return;
+        }
+
+        setCsvHeaders(headers);
+        setSelectedHeaders(headers); // Select all headers by default
+        setCsvRowCount(rowCount);
+        onChange({ file, selectedHeaders: headers, rowCount });
+      } catch (err) {
+        console.error("File parse error:", err);
+        toast.error("Failed to read file. Please upload a valid CSV or Excel (.xlsx) file.");
+        e.target.value = "";
       }
-      setCsvHeaders(headers);
-      setSelectedHeaders(headers); // Select all headers by default
-      setCsvRowCount(rowCount);
-      onChange({ file, selectedHeaders: headers, rowCount });
     };
-    reader.readAsText(file);
+
+    if (isExcel) {
+      reader.readAsArrayBuffer(file);
+    } else {
+      reader.readAsText(file);
+    }
   };
 
   const toggleHeader = (header) => {
@@ -242,18 +284,18 @@ const CsvUploadField = ({ field, value, onChange, error }) => {
       >
         <FileSpreadsheet size={24} color={value?.file ? T.green : T.accent} />
         <div style={{ fontSize: 14, fontWeight: 700, color: T.text }}>
-          {value?.file ? value.file.name : "Click to upload CSV file"}
+          {value?.file ? value.file.name : "Click to upload CSV or Excel (.xlsx) file"}
         </div>
         <div style={{ fontSize: 12, color: T.muted }}>
           {value?.file
             ? `${csvRowCount} data rows detected • ${(
                 value.file.size / 1024
               ).toFixed(1)} KB`
-            : "Upload a .csv file (Max 1MB) to trigger workflow per row"}
+            : "Upload a .csv, .xlsx, or .xls file (Max 5MB) to trigger workflow per row"}
         </div>
         <input
           type="file"
-          accept=".csv,text/csv"
+          accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
           onChange={handleCsvFile}
           style={{ display: "none" }}
         />
@@ -279,7 +321,7 @@ const CsvUploadField = ({ field, value, onChange, error }) => {
             }}
           >
             <span style={{ fontSize: 12, fontWeight: 700, color: T.text }}>
-              Select CSV Columns to Include:
+              Select Columns to Include:
             </span>
             <span
               style={{
@@ -333,7 +375,6 @@ const CsvUploadField = ({ field, value, onChange, error }) => {
     </div>
   );
 };
-
 export default function PublicOpenForm({
   slug: propSlug,
   propEmployeeCode,
