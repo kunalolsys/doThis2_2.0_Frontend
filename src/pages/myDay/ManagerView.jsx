@@ -965,6 +965,7 @@ const ManagerView = () => {
   ]);
 
   // ⚡ DYNAMIC HEADERS FOR FMS SUBMISSION DATA
+  // ⚡ DYNAMIC HEADERS FOR FMS SUBMISSION DATA (Excluding CSV parent object)
   const dynamicFmsHeaders = useMemo(() => {
     const headersMap = new Map();
 
@@ -973,7 +974,13 @@ const ManagerView = () => {
     fetchedTasks.forEach((task) => {
       if (task.taskType === "FmsInstanceTask" && task.submissionData) {
         Object.values(task.submissionData).forEach((field) => {
-          if (field && field.isTableColumn === true && field.label) {
+          if (
+            field &&
+            field.isTableColumn === true &&
+            field.label &&
+            field.fieldType !== "csv" &&
+            !field.label.toLowerCase().includes("csv")
+          ) {
             headersMap.set(field.label, field.label);
           }
         });
@@ -1070,16 +1077,14 @@ const ManagerView = () => {
         <TableHead>Description</TableHead>
 
         {engineViewTab === "fms" &&
-          dynamicFmsHeaders
-            .filter((headerLabel) => !headerLabel.toLowerCase().includes("csv"))
-            .map((headerLabel) => (
-              <TableHead
-                key={headerLabel}
-                className="font-semibold text-blue-700 whitespace-nowrap"
-              >
-                {headerLabel}
-              </TableHead>
-            ))}
+          dynamicFmsHeaders.map((headerLabel) => (
+            <TableHead
+              key={headerLabel}
+              className="font-semibold text-blue-700 whitespace-nowrap"
+            >
+              {headerLabel}
+            </TableHead>
+          ))}
 
         <TableHead>Assigned By</TableHead>
         <TableHead>Assigned To</TableHead>
@@ -1202,66 +1207,62 @@ const ManagerView = () => {
         </TableCell>
 
         {engineViewTab === "fms" &&
-          dynamicFmsHeaders
-            .filter((headerLabel) => headerLabel.toLowerCase() !== "csv upload")
-            .map((headerLabel) => {
-              const matchedField = task.submissionData
-                ? Object.values(task.submissionData).find(
-                    (f) =>
-                      f && f.isTableColumn === true && f.label === headerLabel,
-                  )
-                : null;
+          dynamicFmsHeaders.map((headerLabel) => {
+            const matchedField = task.submissionData
+              ? Object.values(task.submissionData).find(
+                  (f) =>
+                    f &&
+                    f.isTableColumn === true &&
+                    f.fieldType !== "csv" &&
+                    f.label === headerLabel,
+                )
+              : null;
 
-              // Skip raw CSV field object
-              if (matchedField?.fieldType === "csv") {
-                return null;
-              }
+            const rawVal = matchedField?.value;
 
-              const rawVal = matchedField?.value;
-
-              // Attachment column -> render ViewLink
-              if (
-                matchedField?.fieldType === "file" ||
-                headerLabel.toLowerCase() === "attachments"
-              ) {
-                const attachmentList = Array.isArray(rawVal)
-                  ? rawVal
-                  : rawVal
-                    ? [rawVal]
-                    : Array.isArray(task?.attachmentFile)
-                      ? task.attachmentFile
-                      : [];
-                return (
-                  <TableCell
-                    key={headerLabel}
-                    className="font-medium text-gray-700 whitespace-nowrap"
-                  >
-                    {attachmentList.length > 0 ? (
-                      <ViewLink file={attachmentList} />
-                    ) : (
-                      "NA"
-                    )}
-                  </TableCell>
-                );
-              }
-
-              let displayVal = rawVal ?? "-";
-
-              if (matchedField?.fieldType === "date" && rawVal) {
-                displayVal = dayjs(rawVal).format("DD MMM YYYY");
-              }
-
+            // Attachment column -> render ViewLink
+            if (
+              matchedField?.fieldType === "file" ||
+              headerLabel.toLowerCase() === "attachments"
+            ) {
+              const attachmentList = Array.isArray(rawVal)
+                ? rawVal
+                : rawVal
+                  ? [rawVal]
+                  : Array.isArray(task?.attachmentFile)
+                    ? task.attachmentFile
+                    : [];
               return (
                 <TableCell
                   key={headerLabel}
                   className="font-medium text-gray-700 whitespace-nowrap"
                 >
-                  {typeof displayVal === "object"
-                    ? JSON.stringify(displayVal)
-                    : String(displayVal)}
+                  {attachmentList.length > 0 ? (
+                    <ViewLink file={attachmentList} />
+                  ) : (
+                    "NA"
+                  )}
                 </TableCell>
               );
-            })}
+            }
+
+            let displayVal = rawVal ?? "-";
+
+            if (matchedField?.fieldType === "date" && rawVal) {
+              displayVal = dayjs(rawVal).format("DD MMM YYYY");
+            }
+
+            return (
+              <TableCell
+                key={headerLabel}
+                className="font-medium text-gray-700 whitespace-nowrap"
+              >
+                {typeof displayVal === "object"
+                  ? JSON.stringify(displayVal)
+                  : String(displayVal)}
+              </TableCell>
+            );
+          })}
 
         <TableCell>
           <div className="flex flex-row gap-1">

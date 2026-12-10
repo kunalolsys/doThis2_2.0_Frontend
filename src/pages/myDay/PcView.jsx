@@ -422,9 +422,7 @@ const FilterBar = ({
         {/* All Sr. Managers Filter */}
         <Select
           value={selectedSrManager}
-          onValueChange={(val) =>
-            handleFilterChange(setSelectedSrManager, val)
-          }
+          onValueChange={(val) => handleFilterChange(setSelectedSrManager, val)}
         >
           <SelectTrigger className="w-full bg-white">
             <SelectValue placeholder="All Sr. Managers" />
@@ -606,7 +604,7 @@ const PCView = () => {
   const [selectedSrManager, setSelectedSrManager] = useState("all");
   const [selectedAssignor, setSelectedAssignor] = useState("all");
   const [activeTab, setActiveTab] = useState("today");
-  
+
   // ⚡ SUB-TAB ENGINE FILTER ("all" | "dothis" | "fms")
   const [engineViewTab, setEngineViewTab] = useState("all");
 
@@ -864,7 +862,7 @@ const PCView = () => {
     refreshTaskAfterReopen,
   ]);
 
-  // ⚡ DYNAMIC HEADERS FOR FMS SUBMISSION DATA (isTableColumn === true)
+  // ⚡ DYNAMIC HEADERS FOR FMS SUBMISSION DATA (Excluding CSV parent object)
   const dynamicFmsHeaders = useMemo(() => {
     const headersMap = new Map();
 
@@ -873,7 +871,13 @@ const PCView = () => {
     fetchedTasks.forEach((task) => {
       if (task.taskType === "FmsInstanceTask" && task.submissionData) {
         Object.values(task.submissionData).forEach((field) => {
-          if (field && field.isTableColumn === true && field.label) {
+          if (
+            field &&
+            field.isTableColumn === true &&
+            field.label &&
+            field.fieldType !== "csv" &&
+            !field.label.toLowerCase().includes("csv")
+          ) {
             headersMap.set(field.label, field.label);
           }
         });
@@ -970,7 +974,10 @@ const PCView = () => {
         {/* ⚡ RENDER DYNAMIC HEADERS FOR FMS SUBMISSION DATA (ONLY IN FMS SUB-TAB) */}
         {engineViewTab === "fms" &&
           dynamicFmsHeaders.map((headerLabel) => (
-            <TableHead key={headerLabel} className="font-semibold text-blue-700 whitespace-nowrap">
+            <TableHead
+              key={headerLabel}
+              className="font-semibold text-blue-700 whitespace-nowrap"
+            >
               {headerLabel}
             </TableHead>
           ))}
@@ -1094,15 +1101,47 @@ const PCView = () => {
         </TableCell>
 
         {/* ⚡ RENDER DYNAMIC CELLS FOR FMS SUBMISSION DATA */}
+        {/* ⚡ RENDER DYNAMIC CELLS FOR FMS SUBMISSION DATA */}
         {engineViewTab === "fms" &&
           dynamicFmsHeaders.map((headerLabel) => {
             const matchedField = task.submissionData
               ? Object.values(task.submissionData).find(
-                  (f) => f && f.isTableColumn === true && f.label === headerLabel
+                  (f) =>
+                    f &&
+                    f.isTableColumn === true &&
+                    f.fieldType !== "csv" &&
+                    f.label === headerLabel,
                 )
               : null;
 
             const rawVal = matchedField?.value;
+
+            // Attachment column -> render ViewLink
+            if (
+              matchedField?.fieldType === "file" ||
+              headerLabel.toLowerCase() === "attachments"
+            ) {
+              const attachmentList = Array.isArray(rawVal)
+                ? rawVal
+                : rawVal
+                  ? [rawVal]
+                  : Array.isArray(task?.attachmentFile)
+                    ? task.attachmentFile
+                    : [];
+              return (
+                <TableCell
+                  key={headerLabel}
+                  className="font-medium text-gray-700 whitespace-nowrap"
+                >
+                  {attachmentList.length > 0 ? (
+                    <ViewLink file={attachmentList} />
+                  ) : (
+                    "NA"
+                  )}
+                </TableCell>
+              );
+            }
+
             let displayVal = rawVal ?? "-";
 
             if (matchedField?.fieldType === "date" && rawVal) {
@@ -1110,8 +1149,13 @@ const PCView = () => {
             }
 
             return (
-              <TableCell key={headerLabel} className="font-medium text-gray-700 whitespace-nowrap">
-                {String(displayVal)}
+              <TableCell
+                key={headerLabel}
+                className="font-medium text-gray-700 whitespace-nowrap"
+              >
+                {typeof displayVal === "object"
+                  ? JSON.stringify(displayVal)
+                  : String(displayVal)}
               </TableCell>
             );
           })}
@@ -1313,13 +1357,14 @@ const PCView = () => {
           <CommonTableHeaders />
           <TableBody>
             {fetchedTasks.length > 0 ? (
-              fetchedTasks.map((task, index) =>
-                renderCommonRow(task, index),
-              )
+              fetchedTasks.map((task, index) => renderCommonRow(task, index))
             ) : (
               <TableRow>
                 <TableCell
-                  colSpan={12 + (engineViewTab === "fms" ? dynamicFmsHeaders.length : 0)}
+                  colSpan={
+                    12 +
+                    (engineViewTab === "fms" ? dynamicFmsHeaders.length : 0)
+                  }
                   className="text-center py-8 text-gray-500"
                 >
                   No tasks found.
