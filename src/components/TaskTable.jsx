@@ -67,18 +67,20 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
   Pagination,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "./ui/index.jsx";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "../components/ui/table";
 import { getDueStatus } from "../lib/utilFunctions.js";
 import dayjs from "dayjs";
 import { useDebounce } from "../lib/debounce.js";
@@ -177,6 +179,149 @@ const AttachmentTab = ({ editFileList, setEditFileList, handleRemove }) => {
   );
 };
 
+// --- Compact 2-Row Grid Action Buttons ---
+const DashboardTaskActions = ({
+  task,
+  isRecurring = false,
+  canUpdate,
+  canDelete,
+  currentUser,
+  assignedByUser,
+  assignedToUser,
+  onEdit,
+  onChecklist,
+  onToggleComplete,
+  onReassign,
+  onDelete,
+}) => {
+  const canReassign =
+    canUpdate &&
+    currentUser &&
+    (currentUser.role?.name === "Admin" ||
+      currentUser.role === "Admin" ||
+      currentUser._id === (task.createdBy?._id || task.createdBy));
+
+  return (
+    <TooltipProvider>
+      <div className="grid grid-cols-3 gap-1 w-[108px]">
+        {/* Row 1: Edit, Checklist, Complete */}
+        {canUpdate && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-blue-600 hover:bg-blue-50"
+                onClick={() => onEdit(task)}
+                disabled={
+                  !isRecurring &&
+                  (task.status === "Completed" || Boolean(task?.recurringRefId))
+                }
+              >
+                <FilePenLine className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Edit Task</p>
+            </TooltipContent>
+          </Tooltip>
+        )}
+
+        {canUpdate && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-gray-600 hover:bg-gray-100"
+                onClick={() => onChecklist(task)}
+                disabled={
+                  task.status === "Completed" ||
+                  !task.checklist ||
+                  task.checklist.length === 0
+                }
+              >
+                <ClipboardList className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>View Checklist</p>
+            </TooltipContent>
+          </Tooltip>
+        )}
+
+        {canUpdate && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-green-600 hover:bg-green-50"
+                onClick={() => onToggleComplete(task)}
+                disabled={
+                  task.status === "Completed" ||
+                  task.status === "Upcoming" ||
+                  (task.checklist && task.checklist.length > 0)
+                }
+              >
+                <CheckCircle className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Mark as Complete</p>
+            </TooltipContent>
+          </Tooltip>
+        )}
+
+        {/* Row 2: Re-assign, Delete */}
+        {canReassign && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                disabled={
+                  assignedByUser?._id === assignedToUser?._id ||
+                  task.status === "Completed"
+                }
+                className="h-7 w-7 text-indigo-600 hover:bg-indigo-50"
+                onClick={() => onReassign(task)}
+              >
+                <Users className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Re-assign User</p>
+            </TooltipContent>
+          </Tooltip>
+        )}
+
+        {canDelete && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                disabled={
+                  currentUser?.role &&
+                  !["Owner", "Admin"].includes(currentUser.role.name)
+                }
+                size="icon"
+                className="h-7 w-7 text-red-600 hover:bg-red-50"
+                onClick={() => onDelete(task)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Delete Task</p>
+            </TooltipContent>
+          </Tooltip>
+        )}
+      </div>
+    </TooltipProvider>
+  );
+};
+
 const TaskTable = ({
   allTasks = [],
   totalTasks = 0,
@@ -206,7 +351,7 @@ const TaskTable = ({
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
   const debouncedSearch = useDebounce(searchTerm, 400);
-  // 1. Add this helper inside TaskTable (right below your useEffect)
+
   const triggerRefresh = (
     overridePage = currentPage,
     overrideLimit = itemsPerPage,
@@ -222,7 +367,7 @@ const TaskTable = ({
         activeTabForExport === "one-time" ? "DelegationTask" : "RecurringTask",
     });
   };
-  // Trigger Backend Fetch whenever Filters / Pagination change[cite: 1]
+
   useEffect(() => {
     triggerRefresh();
   }, [
@@ -234,6 +379,7 @@ const TaskTable = ({
     itemsPerPage,
     activeTabForExport,
   ]);
+
   // Multiple selection states
   const [selectedOneTimeTaskIds, setSelectedOneTimeTaskIds] = useState([]);
   const [selectedRecurringTaskIds, setSelectedRecurringTaskIds] = useState([]);
@@ -395,7 +541,7 @@ const TaskTable = ({
         return (
           <Badge
             variant="outline"
-            className="text-green-600 border-green-200 bg-green-50 text-sm"
+            className="text-green-600 border-green-200 bg-green-50 text-xs font-medium"
           >
             Completed
           </Badge>
@@ -404,7 +550,7 @@ const TaskTable = ({
         return (
           <Badge
             variant="outline"
-            className="text-yellow-600 border-yellow-200 bg-yellow-50 text-sm"
+            className="text-yellow-600 border-yellow-200 bg-yellow-50 text-xs font-medium"
           >
             Pending
           </Badge>
@@ -413,14 +559,14 @@ const TaskTable = ({
         return (
           <Badge
             variant="outline"
-            className="text-red-600 border-red-200 bg-red-50 text-sm"
+            className="text-red-600 border-red-200 bg-red-50 text-xs font-medium"
           >
             Delayed
           </Badge>
         );
       default:
         return (
-          <Badge variant="outline" className="text-sm capitalize">
+          <Badge variant="outline" className="text-xs font-medium capitalize">
             {s}
           </Badge>
         );
@@ -981,7 +1127,7 @@ const TaskTable = ({
     { key: "dueDate", label: "Due Date", visible: true },
     { key: "delay", label: "Time Left", visible: true },
     { key: "status", label: "Status", visible: true },
-    { key: "action", label: "Action", visible: true },
+    { key: "action", label: "Actions", visible: true },
   ];
 
   const recurringDefaultColumns = [
@@ -997,7 +1143,7 @@ const TaskTable = ({
     { key: "assignedTo", label: "Assigned To", visible: true },
     { key: "department", label: "Department", visible: true },
     { key: "status", label: "Status", visible: true },
-    { key: "action", label: "Action", visible: true },
+    { key: "action", label: "Actions", visible: true },
   ];
 
   const [columns, setColumns] = useState(() => {
@@ -1013,7 +1159,11 @@ const TaskTable = ({
   const activeColumns = useMemo(() => {
     return columns.map((col) => {
       if (col.key === "action") {
-        return { ...col, visible: col.visible && (canUpdate || canDelete) };
+        return {
+          ...col,
+          label: "Actions",
+          visible: col.visible && (canUpdate || canDelete),
+        };
       }
       return col;
     });
@@ -1022,7 +1172,11 @@ const TaskTable = ({
   const activeRecurringColumns = useMemo(() => {
     return recurringColumns.map((col) => {
       if (col.key === "action") {
-        return { ...col, visible: col.visible && (canUpdate || canDelete) };
+        return {
+          ...col,
+          label: "Actions",
+          visible: col.visible && (canUpdate || canDelete),
+        };
       }
       return col;
     });
@@ -1239,6 +1393,16 @@ const TaskTable = ({
       },
     });
   };
+
+  const visibleOneTimeCols = useMemo(
+    () => activeColumns.filter((col) => col.visible),
+    [activeColumns],
+  );
+
+  const visibleRecurringCols = useMemo(
+    () => activeRecurringColumns.filter((col) => col.visible),
+    [activeRecurringColumns],
+  );
 
   return (
     <Card className="m-4 shadow-xl bg-white/80 border-0 group">
@@ -1474,9 +1638,14 @@ const TaskTable = ({
 
           {/* ONE TIME TASKS TAB */}
           <TabsContent value="one-time">
-            <div className="rounded-lg border overflow-hidden">
-              <Table>
-                <TableHeader>
+            <div className="rounded-lg border bg-white overflow-hidden">
+              <Table
+                storageKey={`task-dashboard-onetime-${visibleOneTimeCols.length}-${canDelete ? 1 : 0}`}
+                allowPinning={true}
+                stickyActions={true}
+                movable={true}
+              >
+                <TableHeader className="bg-gray-50">
                   <TableRow>
                     {canDelete && (
                       <TableHead className="w-[50px]">
@@ -1491,11 +1660,14 @@ const TaskTable = ({
                         />
                       </TableHead>
                     )}
-                    {activeColumns
-                      .filter((col) => col.visible)
-                      .map((col) => (
-                        <TableHead key={col.key}>{col.label}</TableHead>
-                      ))}
+                    {visibleOneTimeCols.map((col) => (
+                      <TableHead
+                        key={col.key}
+                        pin={col.key === "action" ? "right" : undefined}
+                      >
+                        {col.label}
+                      </TableHead>
+                    ))}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1554,6 +1726,7 @@ const TaskTable = ({
                               <Button
                                 variant="link"
                                 size="sm"
+                                className="p-0 h-auto text-blue-600"
                                 onClick={() =>
                                   onViewDescription(task.description)
                                 }
@@ -1586,7 +1759,7 @@ const TaskTable = ({
                           )}
                           {columns.find((c) => c.key === "recurringId")
                             ?.visible && (
-                            <TableCell className="text-center">
+                            <TableCell>
                               {task.recurringRefId || "-"}
                             </TableCell>
                           )}
@@ -1691,144 +1864,25 @@ const TaskTable = ({
                             </TableCell>
                           )}
                           {columns.find((c) => c.key === "status")?.visible && (
-                            <TableCell className="text-center">
-                              {getStatusBadge(task.status)}
-                            </TableCell>
+                            <TableCell>{getStatusBadge(task.status)}</TableCell>
                           )}
                           {columns.find((c) => c.key === "action")?.visible &&
                             (canUpdate || canDelete) && (
-                              <TableCell className="flex items-center gap-1">
-                                <TooltipProvider>
-                                  {canUpdate && (
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <Button
-                                          variant="ghost"
-                                          size="icon"
-                                          className="h-8 w-8 text-blue-600 hover:bg-blue-50"
-                                          onClick={() => handleEditClick(task)}
-                                          disabled={
-                                            task.status === "Completed" ||
-                                            task?.recurringRefId
-                                          }
-                                        >
-                                          <FilePenLine className="h-4 w-4" />
-                                        </Button>
-                                      </TooltipTrigger>
-                                      <TooltipContent>
-                                        <p>Edit Task</p>
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  )}
-
-                                  {canUpdate && (
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <Button
-                                          variant="ghost"
-                                          size="icon"
-                                          className="h-8 w-8 text-gray-600 hover:bg-gray-50"
-                                          onClick={() =>
-                                            handleChecklistClick(task)
-                                          }
-                                          disabled={
-                                            task.status === "Completed" ||
-                                            !task.checklist ||
-                                            task.checklist.length === 0
-                                          }
-                                        >
-                                          <ClipboardList className="h-4 w-4" />
-                                        </Button>
-                                      </TooltipTrigger>
-                                      <TooltipContent>
-                                        <p>View Checklist</p>
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  )}
-
-                                  {canUpdate && (
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <Button
-                                          variant="ghost"
-                                          size="icon"
-                                          className="h-8 w-8 text-green-600 hover:bg-green-50"
-                                          onClick={() =>
-                                            handleToggleComplete(task)
-                                          }
-                                          disabled={
-                                            task.status === "Completed" ||
-                                            task.status === "Upcoming" ||
-                                            (task.checklist &&
-                                              task.checklist.length > 0)
-                                          }
-                                        >
-                                          <CheckCircle className="h-4 w-4" />
-                                        </Button>
-                                      </TooltipTrigger>
-                                      <TooltipContent>
-                                        <p>Mark as Complete</p>
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  )}
-
-                                  {canUpdate &&
-                                    currentUser &&
-                                    (currentUser.role?.name === "Admin" ||
-                                      currentUser.role === "Admin" ||
-                                      currentUser._id ===
-                                        (task.createdBy?._id ||
-                                          task.createdBy)) && (
-                                      <Tooltip>
-                                        <TooltipTrigger asChild>
-                                          <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            disabled={
-                                              assignedByUser?._id ===
-                                                assignedToUser?._id ||
-                                              task.status === "Completed"
-                                            }
-                                            className="h-8 w-8 text-indigo-600 hover:bg-indigo-50"
-                                            onClick={() =>
-                                              openReassignDialog(task)
-                                            }
-                                          >
-                                            <Users className="h-4 w-4" />
-                                          </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>
-                                          <p>Re-assign User</p>
-                                        </TooltipContent>
-                                      </Tooltip>
-                                    )}
-
-                                  {canDelete && (
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <Button
-                                          variant="ghost"
-                                          disabled={
-                                            currentUser?.role &&
-                                            !["Owner", "Admin"].includes(
-                                              currentUser.role.name,
-                                            )
-                                          }
-                                          size="icon"
-                                          className="h-8 w-8 text-red-600 hover:bg-red-50"
-                                          onClick={() =>
-                                            handleDeleteClick(task)
-                                          }
-                                        >
-                                          <Trash2 className="h-4 w-4" />
-                                        </Button>
-                                      </TooltipTrigger>
-                                      <TooltipContent>
-                                        <p>Delete Task</p>
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  )}
-                                </TooltipProvider>
+                              <TableCell>
+                                <DashboardTaskActions
+                                  task={task}
+                                  isRecurring={false}
+                                  canUpdate={canUpdate}
+                                  canDelete={canDelete}
+                                  currentUser={currentUser}
+                                  assignedByUser={assignedByUser}
+                                  assignedToUser={assignedToUser}
+                                  onEdit={handleEditClick}
+                                  onChecklist={handleChecklistClick}
+                                  onToggleComplete={handleToggleComplete}
+                                  onReassign={openReassignDialog}
+                                  onDelete={handleDeleteClick}
+                                />
                               </TableCell>
                             )}
                         </TableRow>
@@ -1865,9 +1919,14 @@ const TaskTable = ({
 
           {/* RECURRING TASKS TAB */}
           <TabsContent value="recurrence">
-            <div className="rounded-lg border overflow-hidden">
-              <Table>
-                <TableHeader>
+            <div className="rounded-lg border bg-white overflow-hidden">
+              <Table
+                storageKey={`task-dashboard-recurring-${visibleRecurringCols.length}-${canDelete ? 1 : 0}`}
+                allowPinning={true}
+                stickyActions={true}
+                movable={true}
+              >
+                <TableHeader className="bg-gray-50">
                   <TableRow>
                     {canDelete && (
                       <TableHead className="w-[50px]">
@@ -1882,13 +1941,14 @@ const TaskTable = ({
                         />
                       </TableHead>
                     )}
-                    {activeRecurringColumns
-                      .filter((col) => col.visible)
-                      .map((col) => (
-                        <TableHead className="w-100" key={col.key}>
-                          {col.label}
-                        </TableHead>
-                      ))}
+                    {visibleRecurringCols.map((col) => (
+                      <TableHead
+                        key={col.key}
+                        pin={col.key === "action" ? "right" : undefined}
+                      >
+                        {col.label}
+                      </TableHead>
+                    ))}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1949,6 +2009,7 @@ const TaskTable = ({
                               <Button
                                 variant="link"
                                 size="sm"
+                                className="p-0 h-auto text-blue-600"
                                 onClick={() =>
                                   onViewDescription(task.description)
                                 }
@@ -2024,7 +2085,7 @@ const TaskTable = ({
                           )}
                           {recurringColumns.find((c) => c.key === "assignedBy")
                             ?.visible && (
-                            <TableCell className="w-100">
+                            <TableCell>
                               <span className="text-sm font-medium text-gray-900">
                                 {task.assignedBy?.name || "-"}
                               </span>
@@ -2032,7 +2093,7 @@ const TaskTable = ({
                           )}
                           {recurringColumns.find((c) => c.key === "assignedTo")
                             ?.visible && (
-                            <TableCell className="w-100">
+                            <TableCell>
                               <span className="text-sm font-medium text-gray-900">
                                 {task.assignedTo?.name || "-"}
                               </span>
@@ -2040,147 +2101,32 @@ const TaskTable = ({
                           )}
                           {recurringColumns.find((c) => c.key === "department")
                             ?.visible && (
-                            <TableCell className="w-100 whitespace-nowrap">
+                            <TableCell className="whitespace-nowrap">
                               {task.departmentOfAssignToUser?.name || "-"}
                             </TableCell>
                           )}
                           {recurringColumns.find((c) => c.key === "status")
                             ?.visible && (
-                            <TableCell className="text-center">
-                              {getStatusBadge(task.status)}
-                            </TableCell>
+                            <TableCell>{getStatusBadge(task.status)}</TableCell>
                           )}
                           {recurringColumns.find((c) => c.key === "action")
                             ?.visible &&
                             (canUpdate || canDelete) && (
-                              <TableCell className="flex items-center gap-1">
-                                <TooltipProvider>
-                                  {canUpdate && (
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <Button
-                                          variant="ghost"
-                                          size="icon"
-                                          className="h-8 w-8 text-blue-600 hover:bg-blue-50"
-                                          onClick={() => handleEditClick(task)}
-                                        >
-                                          <FilePenLine className="h-4 w-4" />
-                                        </Button>
-                                      </TooltipTrigger>
-                                      <TooltipContent>
-                                        <p>Edit Task</p>
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  )}
-
-                                  {canUpdate && (
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <Button
-                                          variant="ghost"
-                                          size="icon"
-                                          className="h-8 w-8 text-gray-600 hover:bg-gray-50"
-                                          onClick={() =>
-                                            handleChecklistClick(task)
-                                          }
-                                          disabled={
-                                            task.status === "Completed" ||
-                                            !task.checklist ||
-                                            task.checklist.length === 0
-                                          }
-                                        >
-                                          <ClipboardList className="h-4 w-4" />
-                                        </Button>
-                                      </TooltipTrigger>
-                                      <TooltipContent>
-                                        <p>View Checklist</p>
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  )}
-
-                                  {canUpdate && (
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <Button
-                                          variant="ghost"
-                                          size="icon"
-                                          className="h-8 w-8 text-green-600 hover:bg-green-50"
-                                          onClick={() =>
-                                            handleToggleComplete(task)
-                                          }
-                                          disabled={
-                                            task.status === "Completed" ||
-                                            task.status === "Upcoming" ||
-                                            (task.checklist &&
-                                              task.checklist.length > 0)
-                                          }
-                                        >
-                                          <CheckCircle className="h-4 w-4" />
-                                        </Button>
-                                      </TooltipTrigger>
-                                      <TooltipContent>
-                                        <p>Mark as Complete</p>
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  )}
-
-                                  {canUpdate &&
-                                    currentUser &&
-                                    (currentUser.role?.name === "Admin" ||
-                                      currentUser.role === "Admin" ||
-                                      currentUser._id ===
-                                        (task.createdBy?._id ||
-                                          task.createdBy)) && (
-                                      <Tooltip>
-                                        <TooltipTrigger asChild>
-                                          <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            disabled={
-                                              assignedByUser?._id ===
-                                                assignedToUser?._id ||
-                                              task.status === "Completed"
-                                            }
-                                            className="h-8 w-8 text-indigo-600 hover:bg-indigo-50"
-                                            onClick={() =>
-                                              openReassignDialog(task)
-                                            }
-                                          >
-                                            <Users className="h-4 w-4" />
-                                          </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>
-                                          <p>Re-assign User</p>
-                                        </TooltipContent>
-                                      </Tooltip>
-                                    )}
-
-                                  {canDelete && (
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <Button
-                                          variant="ghost"
-                                          disabled={
-                                            currentUser?.role &&
-                                            !["Owner", "Admin"].includes(
-                                              currentUser.role.name,
-                                            )
-                                          }
-                                          size="icon"
-                                          className="h-8 w-8 text-red-600 hover:bg-red-50"
-                                          onClick={() =>
-                                            handleDeleteClick(task)
-                                          }
-                                        >
-                                          <Trash2 className="h-4 w-4" />
-                                        </Button>
-                                      </TooltipTrigger>
-                                      <TooltipContent>
-                                        <p>Delete Task</p>
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  )}
-                                </TooltipProvider>
+                              <TableCell>
+                                <DashboardTaskActions
+                                  task={task}
+                                  isRecurring={true}
+                                  canUpdate={canUpdate}
+                                  canDelete={canDelete}
+                                  currentUser={currentUser}
+                                  assignedByUser={assignedByUser}
+                                  assignedToUser={assignedToUser}
+                                  onEdit={handleEditClick}
+                                  onChecklist={handleChecklistClick}
+                                  onToggleComplete={handleToggleComplete}
+                                  onReassign={openReassignDialog}
+                                  onDelete={handleDeleteClick}
+                                />
                               </TableCell>
                             )}
                         </TableRow>

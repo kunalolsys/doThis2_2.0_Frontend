@@ -24,6 +24,7 @@ function Table({
   const containerRef = React.useRef(null);
   const headerRefs = React.useRef({});
   const [colWidths, setColWidths] = React.useState({});
+  const [actionColIdx, setActionColIdx] = React.useState(null);
   const [scrollState, setScrollState] = React.useState({
     canScrollLeft: false,
     canScrollRight: false,
@@ -64,6 +65,10 @@ function Table({
     });
   }, []);
 
+  const registerActionColumn = React.useCallback((origIdx) => {
+    setActionColIdx((prev) => (prev === origIdx ? prev : origIdx));
+  }, []);
+
   const togglePinColumn = React.useCallback(
     (origIdx, side) => {
       setPinnedCols((prev) => {
@@ -90,9 +95,9 @@ function Table({
     [storageKey, defaultPins],
   );
 
-  // Effective pin state per original column index (including dynamic Actions column)
+  // Effective pin state per original column index (shared identically between TableHead & TableCell)
   const getEffectivePin = React.useCallback(
-    (origIdx, totalCols, isActionsHeader = false) => {
+    (origIdx, totalCols, isActionsCol = false) => {
       if (Object.prototype.hasOwnProperty.call(pinnedCols, origIdx)) {
         return pinnedCols[origIdx]; // "left" | "right" | null
       }
@@ -101,7 +106,7 @@ function Table({
       }
       if (
         stickyActions &&
-        isActionsHeader &&
+        (isActionsCol || origIdx === actionColIdx) &&
         origIdx === totalCols - 1 &&
         totalCols > 2
       ) {
@@ -109,7 +114,7 @@ function Table({
       }
       return null;
     },
-    [pinnedCols, defaultPins, stickyActions],
+    [pinnedCols, defaultPins, stickyActions, actionColIdx],
   );
 
   const [draggedIndex, setDraggedIndex] = React.useState(null);
@@ -209,6 +214,7 @@ function Table({
         columnOrder,
         getEffectivePin,
         registerDefaultPin,
+        registerActionColumn,
         togglePinColumn,
         draggedIndex,
         setDraggedIndex,
@@ -303,7 +309,6 @@ function TableRow({ className, children, ...props }) {
         : Array.from({ length: totalCols }, (_, i) => i);
 
     // 2. Partition into Left-Pinned -> Normal -> Right-Pinned
-    // Keep Actions column at the outer right edge among right-pinned columns
     const leftIndices = [];
     const middleIndices = [];
     const rightIndices = [];
@@ -397,11 +402,22 @@ function TableHead({
 }) {
   const ctx = React.useContext(TableDragContext);
 
+  const isActionHeader =
+    typeof children === "string" &&
+    children.trim().toLowerCase() === "actions";
+
   React.useEffect(() => {
     if (typeof origIdx === "number" && ctx?.registerDefaultPin) {
       ctx.registerDefaultPin(origIdx, pin || null);
     }
-  }, [origIdx, pin, ctx?.registerDefaultPin]);
+    if (
+      typeof origIdx === "number" &&
+      isActionHeader &&
+      ctx?.registerActionColumn
+    ) {
+      ctx.registerActionColumn(origIdx);
+    }
+  }, [origIdx, pin, isActionHeader, ctx?.registerDefaultPin, ctx?.registerActionColumn]);
 
   const isPinned = pinSide === "left" || pinSide === "right";
   const isMovable = ctx?.movable && typeof colIdx === "number" && !isPinned;

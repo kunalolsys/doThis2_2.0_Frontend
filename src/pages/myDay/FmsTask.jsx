@@ -185,6 +185,7 @@ const getStatusBadge = (status) => {
           Cancelled
         </Badge>
       );
+
     case "Not Done":
       return (
         <Badge className="flex items-center gap-1 text-rose-600 border-rose-300 bg-rose-50">
@@ -192,6 +193,7 @@ const getStatusBadge = (status) => {
           Not Done
         </Badge>
       );
+
     default:
       return <Badge variant="outline">{status}</Badge>;
   }
@@ -849,7 +851,7 @@ const FilterBar = ({
   </div>
 );
 
-// --- Helper: Main Table (Crash-Proof & Dynamic) ---
+// --- Helper: Main Table (Compatible with Common Table UI) ---
 const TodayTasksTable = ({
   tasks,
   upcomingRecurringTasks,
@@ -877,20 +879,24 @@ const TodayTasksTable = ({
     [tasks, upcomingRecurringTasks],
   );
 
-  const tableColumns = useMemo(() => {
+  const visibleDynamicColumns = useMemo(() => {
     const columnsMap = new Map();
 
     combinedTasks.forEach((task) => {
       if (task?.submissionData && typeof task.submissionData === "object") {
         Object.entries(task.submissionData).forEach(([key, field]) => {
-          if (field && typeof field === "object") {
-            if (field.isTableColumn === true) {
-              const columnLabel = field.label || formatLabel(key);
-              columnsMap.set(key, {
-                label: columnLabel,
-                fieldType: field.fieldType,
-              });
-            }
+          if (
+            field &&
+            typeof field === "object" &&
+            field.isTableColumn === true &&
+            field.fieldType !== "csv" &&
+            !field.label?.toLowerCase().includes("csv")
+          ) {
+            const columnLabel = field.label || formatLabel(key);
+            columnsMap.set(key, {
+              label: columnLabel,
+              fieldType: field.fieldType,
+            });
           }
         });
       }
@@ -901,7 +907,6 @@ const TodayTasksTable = ({
 
   const renderCellValue = (val, fieldType) => {
     if (val === null || val === undefined || val === "") return "-";
-
     if (typeof val === "boolean") return val ? "Yes" : "No";
 
     if (fieldType === "date" && val) {
@@ -913,7 +918,6 @@ const TodayTasksTable = ({
 
     if (typeof val === "object") {
       if (val instanceof Date) return dayjs(val).format("DD MMM YYYY");
-
       if (Array.isArray(val)) {
         return val.length > 0
           ? val
@@ -923,7 +927,6 @@ const TodayTasksTable = ({
               .join(", ")
           : "-";
       }
-
       try {
         return JSON.stringify(val);
       } catch {
@@ -935,9 +938,9 @@ const TodayTasksTable = ({
   };
 
   return (
-    <div className="overflow-x-auto border rounded-lg bg-white">
+    <div className="border rounded-lg bg-white overflow-hidden">
       <Table
-        storageKey="task-list-table"
+        storageKey={`fms-tasks-table-${visibleDynamicColumns.length}`}
         sortConfig={sortConfig}
         onSort={onSort}
       >
@@ -945,20 +948,11 @@ const TodayTasksTable = ({
           <TableRow>
             <TableHead>Sr. No.</TableHead>
             <TableHead sortKey="title">Task Title</TableHead>
-            {tableColumns
-              .filter(
-                ([key, colMeta]) =>
-                  colMeta?.fieldType !== "csv" &&
-                  !colMeta?.label?.toLowerCase().includes("csv"),
-              )
-              .map(([key, colMeta]) => (
-                <TableHead
-                  key={key}
-                  className="font-semibold text-blue-700 whitespace-nowrap"
-                >
-                  {colMeta.label}
-                </TableHead>
-              ))}
+            {visibleDynamicColumns.map(([key, colMeta]) => (
+              <TableHead key={key} className="font-semibold text-blue-700">
+                {colMeta.label}
+              </TableHead>
+            ))}
             <TableHead>Description</TableHead>
             <TableHead sortKey="dueDate">Due Date & Time</TableHead>
             <TableHead sortKey="frequency">Frequency</TableHead>
@@ -1066,49 +1060,43 @@ const TodayTasksTable = ({
                       </div>
                     </TableCell>
 
-                    {tableColumns
-                      .filter(
-                        ([key, colMeta]) =>
-                          colMeta?.fieldType !== "csv" &&
-                          !colMeta?.label?.toLowerCase().includes("csv"),
-                      )
-                      .map(([key, colMeta]) => {
-                        const rawData = task?.submissionData?.[key];
+                    {visibleDynamicColumns.map(([key, colMeta]) => {
+                      const rawData = task?.submissionData?.[key];
 
-                        let cellVal = "-";
-                        if (
-                          rawData &&
-                          typeof rawData === "object" &&
-                          !Array.isArray(rawData)
-                        ) {
-                          cellVal =
-                            rawData.value !== undefined ? rawData.value : "-";
-                        } else if (rawData !== undefined && rawData !== null) {
-                          cellVal = rawData;
-                        }
+                      let cellVal = "-";
+                      if (
+                        rawData &&
+                        typeof rawData === "object" &&
+                        !Array.isArray(rawData)
+                      ) {
+                        cellVal =
+                          rawData.value !== undefined ? rawData.value : "-";
+                      } else if (rawData !== undefined && rawData !== null) {
+                        cellVal = rawData;
+                      }
 
-                        const isFileField = colMeta?.fieldType === "file";
-                        const fileList = isFileField
-                          ? Array.isArray(cellVal)
-                            ? cellVal
-                            : cellVal && cellVal !== "-"
-                              ? [cellVal]
-                              : []
-                          : [];
+                      const isFileField = colMeta?.fieldType === "file";
+                      const fileList = isFileField
+                        ? Array.isArray(cellVal)
+                          ? cellVal
+                          : cellVal && cellVal !== "-"
+                            ? [cellVal]
+                            : []
+                        : [];
 
-                        return (
-                          <TableCell
-                            key={key}
-                            className="whitespace-nowrap font-medium text-gray-700"
-                          >
-                            {isFileField ? (
-                              <ViewLink file={fileList} />
-                            ) : (
-                              renderCellValue(cellVal, colMeta.fieldType)
-                            )}
-                          </TableCell>
-                        );
-                      })}
+                      return (
+                        <TableCell
+                          key={key}
+                          className="font-medium text-gray-700"
+                        >
+                          {isFileField ? (
+                            <ViewLink file={fileList} />
+                          ) : (
+                            renderCellValue(cellVal, colMeta.fieldType)
+                          )}
+                        </TableCell>
+                      );
+                    })}
 
                     <TableCell>
                       <Button
@@ -1124,8 +1112,10 @@ const TodayTasksTable = ({
                     <TableCell>
                       {task?.dueDate ? formatDate(task.dueDate) : "-"}
                     </TableCell>
+
                     <TableCell>{task?.frequency ?? "-"}</TableCell>
-                    <TableCell className="whitespace-nowrap">
+
+                    <TableCell>
                       {(() => {
                         if (task?.status === "Completed") return "-";
 
@@ -1298,7 +1288,7 @@ const TodayTasksTable = ({
           ) : (
             <TableRow>
               <TableCell
-                colSpan={8 + tableColumns.length}
+                colSpan={(canUpdate ? 8 : 7) + visibleDynamicColumns.length}
                 className="text-center py-8 text-gray-500"
               >
                 No tasks found for this filter
@@ -1322,12 +1312,14 @@ const FmsTasks = () => {
 
   const [columnFilters, setColumnFilters] = useState([]);
   const [sortConfig, setSortConfig] = useState(null);
+  const [allUsers, setAllUsers] = useState([]);
 
   const { canRead, canUpdate } = getSubmodulePermissions(
     permissions,
     "fms_tasks",
     isSuper,
   );
+
   if (location.pathname !== "/") {
     const redirectPath = location.pathname + location.search + location.hash;
     localStorage.setItem("redirectAfterLogin", redirectPath);
@@ -1343,15 +1335,44 @@ const FmsTasks = () => {
     totalTasks,
   } = useSelector((state) => state.myTasks);
 
+  // Dynamic Column Filter Definitions (Users, Frequency, & Dynamic submissionData Dropdowns)
   const fmsFilterColumns = useMemo(() => {
+    const userOptions = (allUsers || []).map((u) => ({
+      label: u.name,
+      value: u._id,
+    }));
+
+    const frequencyOptions = [
+      { label: "Daily", value: "Daily" },
+      { label: "Weekly", value: "Weekly" },
+      { label: "Monthly", value: "Monthly" },
+      { label: "Quarterly", value: "Quarterly" },
+      { label: "Yearly", value: "Yearly" },
+    ];
+
     const baseCols = [
       { key: "TaskId", label: "Task ID", type: "text" },
       { key: "title", label: "Task Title", type: "text" },
-      { key: "assignedBy", label: "Assigned By", type: "text" },
-      { key: "assignedTo", label: "Assigned To", type: "text" },
+      {
+        key: "assignedBy",
+        label: "Assigned By",
+        type: "select",
+        options: userOptions,
+      },
+      {
+        key: "assignedTo",
+        label: "Assigned To",
+        type: "select",
+        options: userOptions,
+      },
       { key: "startDate", label: "Start Date", type: "date" },
       { key: "dueDate", label: "Due Date", type: "date" },
-      { key: "frequency", label: "Frequency", type: "text" },
+      {
+        key: "frequency",
+        label: "Frequency",
+        type: "select",
+        options: frequencyOptions,
+      },
       {
         key: "status",
         label: "Status",
@@ -1367,10 +1388,15 @@ const FmsTasks = () => {
       },
     ];
 
-    const dynamicSeen = new Set();
-    const dynamicCols = [];
+    const dynamicMetaMap = new Map();
+    const dynamicValuesMap = new Map();
 
-    (fetchedTasks || []).forEach((task) => {
+    const allRows = [
+      ...(fetchedTasks || []),
+      ...(upcomingRecurringTasks || []),
+    ];
+
+    allRows.forEach((task) => {
       if (task?.submissionData && typeof task.submissionData === "object") {
         Object.entries(task.submissionData).forEach(([key, field]) => {
           if (
@@ -1379,21 +1405,57 @@ const FmsTasks = () => {
             field.isTableColumn === true &&
             field.fieldType !== "csv" &&
             field.fieldType !== "file" &&
-            !dynamicSeen.has(key)
+            !field.label?.toLowerCase().includes("csv")
           ) {
-            dynamicSeen.add(key);
-            dynamicCols.push({
-              key: `submissionData.${key}.value`,
-              label: field.label || formatLabel(key),
-              type: field.fieldType === "date" ? "date" : "text",
-            });
+            if (!dynamicMetaMap.has(key)) {
+              dynamicMetaMap.set(key, {
+                label: field.label || formatLabel(key),
+                fieldType: field.fieldType,
+              });
+              dynamicValuesMap.set(key, new Set());
+            }
+
+            const rawVal = field.value;
+            if (
+              rawVal !== undefined &&
+              rawVal !== null &&
+              typeof rawVal !== "object" &&
+              String(rawVal).trim() !== ""
+            ) {
+              dynamicValuesMap.get(key).add(String(rawVal).trim());
+            }
           }
         });
       }
     });
 
+    const dynamicCols = Array.from(dynamicMetaMap.entries()).map(
+      ([key, meta]) => {
+        if (meta.fieldType === "date") {
+          return {
+            key: `submissionData.${key}.value`,
+            label: meta.label,
+            type: "date",
+          };
+        }
+
+        const uniqueValues = Array.from(dynamicValuesMap.get(key) || []);
+        const options = uniqueValues.map((val) => ({
+          label: val,
+          value: val,
+        }));
+
+        return {
+          key: `submissionData.${key}.value`,
+          label: meta.label,
+          type: options.length > 0 ? "select" : "text",
+          options,
+        };
+      },
+    );
+
     return [...baseCols, ...dynamicCols];
-  }, [fetchedTasks]);
+  }, [allUsers, fetchedTasks, upcomingRecurringTasks]);
 
   const fetchTaskById = async () => {
     try {
@@ -1459,7 +1521,7 @@ const FmsTasks = () => {
   const [selectedFilterTaskType, setSelectedFilterTaskType] = useState("all");
   const [selectedFilterStatus, setSelectedFilterStatus] = useState("all");
 
-  // 🟢 BIDIRECTIONAL SYNCHRONIZATION: DROPDOWN SELECT -> STATS CARD SELECTION
+  // Bidirectional Synchronization: Dropdown Select -> Stats Card Selection
   const handleDropdownStatusChange = (val) => {
     setSelectedFilterStatus(val);
     setLocalCurrentPage(1);
@@ -1538,7 +1600,6 @@ const FmsTasks = () => {
     }
   }, [currentUser, dispatch, refetch]);
 
-  const [allUsers, setAllUsers] = useState([]);
   useEffect(() => {
     const fetchUsers = async () => {
       try {
@@ -1731,7 +1792,7 @@ const FmsTasks = () => {
     }
   };
 
-  // 🟢 BIDIRECTIONAL SYNCHRONIZATION: STATS CARD CLICK -> DROPDOWN SELECTION
+  // Bidirectional Synchronization: Stats Card Click -> Dropdown Selection
   const handleStatClick = (statType) => {
     setSelectedStatFilter(statType);
     setLocalCurrentPage(1);
@@ -2565,20 +2626,91 @@ const FmsTasks = () => {
         footer={null}
         width={800}
       >
-        {selectedSubmissionTask?.submissionData && (
+        {selectedSubmissionTask?.submissionData &&
+        typeof selectedSubmissionTask.submissionData === "object" ? (
           <Descriptions bordered column={1} size="small">
-            {Object.entries(selectedSubmissionTask.submissionData).map(
-              ([key, { label, value }]) => (
-                <Descriptions.Item key={key} label={label || formatLabel(key)}>
-                  {typeof value === "boolean"
-                    ? value
-                      ? "Yes"
-                      : "No"
-                    : value || "-"}
-                </Descriptions.Item>
-              ),
-            )}
+            {Object.entries(selectedSubmissionTask.submissionData)
+              .filter(([, entry]) => {
+                const isObj =
+                  entry !== null &&
+                  typeof entry === "object" &&
+                  !Array.isArray(entry);
+                // Hide raw CSV field, keep all parsed CSV columns
+                if (isObj && entry.fieldType === "csv") {
+                  return false;
+                }
+                return true;
+              })
+              .map(([key, entry]) => {
+                const isObj =
+                  entry !== null &&
+                  typeof entry === "object" &&
+                  !Array.isArray(entry);
+
+                const isMetadataWrapper =
+                  isObj &&
+                  ("value" in entry ||
+                    "fieldType" in entry ||
+                    "isTableColumn" in entry ||
+                    "label" in entry);
+
+                const fieldLabel = (isObj && entry.label) || formatLabel(key);
+                const fieldType = isObj ? entry.fieldType : null;
+                const rawVal = isMetadataWrapper ? entry.value : entry;
+
+                // 1. Attachment / File field -> render ViewLink for download/preview
+                const isFileField =
+                  fieldType === "file" ||
+                  key.toLowerCase().includes("attachment");
+
+                if (isFileField) {
+                  const fileList = Array.isArray(rawVal)
+                    ? rawVal.filter(Boolean)
+                    : rawVal && rawVal !== "-"
+                      ? [rawVal]
+                      : [];
+
+                  return (
+                    <Descriptions.Item key={key} label={fieldLabel}>
+                      {fileList.length > 0 ? <ViewLink file={fileList} /> : "-"}
+                    </Descriptions.Item>
+                  );
+                }
+
+                // 2. Normal fields
+                let displayVal = "-";
+                if (rawVal === null || rawVal === undefined || rawVal === "") {
+                  displayVal = "-";
+                } else if (typeof rawVal === "boolean") {
+                  displayVal = rawVal ? "Yes" : "No";
+                } else if (Array.isArray(rawVal)) {
+                  displayVal =
+                    rawVal.length > 0
+                      ? rawVal
+                          .map((item) =>
+                            typeof item === "object"
+                              ? item?.name || item?.url || JSON.stringify(item)
+                              : String(item),
+                          )
+                          .join(", ")
+                      : "-";
+                } else if (typeof rawVal === "object") {
+                  displayVal = JSON.stringify(rawVal);
+                } else {
+                  displayVal = String(rawVal);
+                }
+
+                return (
+                  <Descriptions.Item key={key} label={fieldLabel}>
+                    {displayVal}
+                  </Descriptions.Item>
+                );
+              })}
           </Descriptions>
+        ) : (
+          <p className="text-sm text-gray-500 py-4 text-center">
+            No submission data available.
+          </p>
         )}
       </AntdModal>
 
