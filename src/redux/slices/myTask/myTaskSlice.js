@@ -64,55 +64,51 @@ export const fetchMyTasks = createAsyncThunk(
 );
 //**my task page listing  */
 export const getFilterTasks = createAsyncThunk(
-  "myTasks/fetchFilterTasks",
+  "myTasks/getFilterTasks",
   async (params, { rejectWithValue }) => {
     try {
-      const url = "/tasks/filter";
-
       const {
         userId,
+        role,
+        isSuper,
         page = 1,
         limit = 10,
         dateRange,
         search,
         filters = {},
+        columnFilters = [],
+        sortBy = null,
+        sortOrder = "desc",
         creatorOrAssignorId,
+        departmentId,
+        createdBy,
+        assignedBy,
       } = params;
 
       const payload = {
         userId,
+        role,
+        isSuper,
         page,
         limit,
-        creatorOrAssignorId,
-
         ...(search && { search }),
-        ...(dateRange && {
-          startDate: dateRange?.[0]
-            ? dayjs(dateRange[0]).format("YYYY-MM-DD")
-            : null,
-          endDate: dateRange?.[1]
-            ? dayjs(dateRange[1]).format("YYYY-MM-DD")
-            : null,
+        ...(creatorOrAssignorId && { creatorOrAssignorId }),
+        ...(departmentId && { departmentId }),
+        ...(createdBy && { createdBy }),
+        ...(assignedBy && { assignedBy }),
+        ...(dateRange?.[0] && {
+          startDate: dayjs(dateRange[0]).format("YYYY-MM-DD"),
         }),
-
-        filters: {
-          // ✅ STAT (overdue, dueToday, completed, total)
-          ...(filters.stat && { stat: filters.stat }),
-
-          // ✅ TAB CATEGORY (today_backlog, upcoming, completed)
-          ...(filters.taskCategory && {
-            taskCategory: filters.taskCategory,
-          }),
-
-          // ✅ STATUS (Pending, Completed, etc.)
-          ...(filters.status && { status: filters.status }),
-
-          // ✅ TASK TYPE (DelegationTask, RecurringTask)
-          ...(filters.taskType && { taskType: filters.taskType }),
-        },
+        ...(dateRange?.[1] && {
+          endDate: dayjs(dateRange[1]).format("YYYY-MM-DD"),
+        }),
+        filters,
+        columnFilters,
+        sortBy,
+        sortOrder,
       };
 
-      const response = await api.post(url, payload);
+      const response = await api.post("/tasks/filter", payload);
       return response.data;
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || error.message);
@@ -120,52 +116,52 @@ export const getFilterTasks = createAsyncThunk(
   },
 );
 export const getFilterFMSTasks = createAsyncThunk(
-  "myTasks/fetchFilterTasks",
+  "myTasks/getFilterFMSTasks",
   async (params, { rejectWithValue }) => {
     try {
       const url = "/tasks/filter-fms";
-
       const {
         userId,
         role,
+        isSuper = false,
         page = 1,
         limit = 10,
         dateRange,
         search,
         filters = {},
+        columnFilters = [],
+        sortBy = null,
+        sortOrder = "desc",
         creatorOrAssignorId,
+        departmentId,
+        createdBy,
+        assignedBy,
       } = params;
 
       const payload = {
         userId,
         role,
+        isSuper,
         page,
         limit,
-        creatorOrAssignorId,
-
+        ...(creatorOrAssignorId && { creatorOrAssignorId }),
+        ...(departmentId && { departmentId }),
+        ...(createdBy && { createdBy }),
+        ...(assignedBy && { assignedBy }),
         ...(search && { search }),
-        ...(dateRange && {
-          startDate: dateRange?.[0]
-            ? dayjs(dateRange[0]).format("YYYY-MM-DD")
-            : null,
-          endDate: dateRange?.[1]
-            ? dayjs(dateRange[1]).format("YYYY-MM-DD")
-            : null,
+        ...(dateRange?.[0] && {
+          startDate: dayjs(dateRange[0]).format("YYYY-MM-DD"),
         }),
-
+        ...(dateRange?.[1] && {
+          endDate: dayjs(dateRange[1]).format("YYYY-MM-DD"),
+        }),
+        columnFilters,
+        sortBy,
+        sortOrder,
         filters: {
-          // ✅ STAT (overdue, dueToday, completed, total)
           ...(filters.stat && { stat: filters.stat }),
-
-          // ✅ TAB CATEGORY (today_backlog, upcoming, completed)
-          ...(filters.taskCategory && {
-            taskCategory: filters.taskCategory,
-          }),
-
-          // ✅ STATUS (Pending, Completed, etc.)
+          ...(filters.taskCategory && { taskCategory: filters.taskCategory }),
           ...(filters.status && { status: filters.status }),
-
-          // ✅ TASK TYPE (DelegationTask, RecurringTask)
           ...(filters.taskType && { taskType: filters.taskType }),
         },
       };
@@ -186,39 +182,44 @@ export const exportMyTasks = createAsyncThunk(
 
       const {
         userId,
+        role,
+        isSuper = false,
         dateRange,
         search,
         filters = {},
+        columnFilters = [],
+        sortBy = null,
+        sortOrder = "desc",
         creatorOrAssignorId,
+        departmentId,
+        createdBy,
+        assignedBy,
       } = params;
 
       const payload = {
         userId,
-        creatorOrAssignorId,
-
+        role,
+        isSuper,
+        ...(creatorOrAssignorId && { creatorOrAssignorId }),
+        ...(departmentId && { departmentId }),
+        ...(createdBy && { createdBy }),
+        ...(assignedBy && { assignedBy }),
         ...(search && { search }),
-        ...(dateRange && {
-          startDate: dateRange?.[0]
-            ? dayjs(dateRange[0]).format("YYYY-MM-DD")
-            : null,
-          endDate: dateRange?.[1]
-            ? dayjs(dateRange[1]).format("YYYY-MM-DD")
-            : null,
+        ...(dateRange?.[0] && {
+          startDate: dayjs(dateRange[0]).format("YYYY-MM-DD"),
         }),
-
+        ...(dateRange?.[1] && {
+          endDate: dayjs(dateRange[1]).format("YYYY-MM-DD"),
+        }),
+        columnFilters,
+        sortBy,
+        sortOrder,
         filters: {
-          // ✅ STAT (overdue, dueToday, completed, total)
           ...(filters.stat && { stat: filters.stat }),
-
-          // ✅ TAB CATEGORY (today_backlog, upcoming, completed)
           ...(filters.taskCategory && {
             taskCategory: filters.taskCategory,
           }),
-
-          // ✅ STATUS (Pending, Completed, etc.)
           ...(filters.status && { status: filters.status }),
-
-          // ✅ TASK TYPE (DelegationTask, RecurringTask)
           ...(filters.taskType && { taskType: filters.taskType }),
         },
       };
@@ -231,46 +232,51 @@ export const exportMyTasks = createAsyncThunk(
   },
 );
 export const exportMyFMSTasks = createAsyncThunk(
-  "myTasks/exportMyTasks",
+  "myTasks/exportMyFMSTasks",
   async (params, { rejectWithValue }) => {
     try {
       const url = "/tasks/my-task/export-fms";
 
       const {
         userId,
+        role,
+        isSuper = false,
         dateRange,
         search,
         filters = {},
+        columnFilters = [],
+        sortBy = null,
+        sortOrder = "desc",
         creatorOrAssignorId,
+        departmentId,
+        createdBy,
+        assignedBy,
       } = params;
 
       const payload = {
         userId,
-        creatorOrAssignorId,
-
+        role,
+        isSuper,
+        ...(creatorOrAssignorId && { creatorOrAssignorId }),
+        ...(departmentId && { departmentId }),
+        ...(createdBy && { createdBy }),
+        ...(assignedBy && { assignedBy }),
         ...(search && { search }),
-        ...(dateRange && {
-          startDate: dateRange?.[0]
-            ? dayjs(dateRange[0]).format("YYYY-MM-DD")
-            : null,
-          endDate: dateRange?.[1]
-            ? dayjs(dateRange[1]).format("YYYY-MM-DD")
-            : null,
+        ...(dateRange?.[0] && {
+          startDate: dayjs(dateRange[0]).format("YYYY-MM-DD"),
         }),
-
+        ...(dateRange?.[1] && {
+          endDate: dayjs(dateRange[1]).format("YYYY-MM-DD"),
+        }),
+        columnFilters,
+        sortBy,
+        sortOrder,
         filters: {
-          // ✅ STAT (overdue, dueToday, completed, total)
           ...(filters.stat && { stat: filters.stat }),
-
-          // ✅ TAB CATEGORY (today_backlog, upcoming, completed)
           ...(filters.taskCategory && {
             taskCategory: filters.taskCategory,
           }),
-
-          // ✅ STATUS (Pending, Completed, etc.)
           ...(filters.status && { status: filters.status }),
-
-          // ✅ TASK TYPE (DelegationTask, RecurringTask)
           ...(filters.taskType && { taskType: filters.taskType }),
         },
       };
@@ -379,6 +385,46 @@ export const getRoleBasedTasks = createAsyncThunk(
       const response = await api.post(url, payload);
       return response.data;
     } catch (error) {
+      return rejectWithValue(error.response?.data?.message || error.message);
+    }
+  },
+);
+export const exportRoleBasedTasksThunk = createAsyncThunk(
+  "myTasks/exportRoleBasedTasks",
+  async (params, { rejectWithValue }) => {
+    try {
+      const url = "/tasks/export-task";
+
+      const response = await api.post(url, params, {
+        responseType: "blob",
+        headers: {
+          Accept: "text/csv",
+        },
+      });
+
+      // Error check
+      if (response.data.type === "application/json") {
+        const text = await response.data.text();
+        const json = JSON.parse(text);
+        return rejectWithValue(json.message || "Export failed");
+      }
+
+      // Download CSV
+      const blob = new Blob([response.data], {
+        type: "text/csv;charset=utf-8;",
+      });
+      const downloadUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      link.setAttribute("download", `Tasks_Report_${Date.now()}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(downloadUrl);
+
+      return true;
+    } catch (error) {
+      console.error("Export error:", error);
       return rejectWithValue(error.response?.data?.message || error.message);
     }
   },
@@ -576,7 +622,21 @@ const myTaskSlice = createSlice({
         state.status = "failed";
         state.error = action.error.message;
       })
-
+      .addCase(getFilterFMSTasks.pending, (state) => {
+        state.status = "loading";
+      })
+      .addCase(getFilterFMSTasks.fulfilled, (state, action) => {
+        state.status = "succeeded";
+        state.tasks = action.payload?.data || [];
+        state.upcomingRecurringTasks =
+          action.payload?.upcomingRecurringTasks || [];
+        state.totalTasks =
+          action.payload?.totalTasks ?? (action.payload?.data?.length || 0);
+      })
+      .addCase(getFilterFMSTasks.rejected, (state, action) => {
+        state.status = "failed";
+        state.error = action.payload;
+      })
       // --- Fetch Task Counts Logic ---
       .addCase(getMyTaskStats.fulfilled, (state, action) => {
         const stats = action.payload.stats;

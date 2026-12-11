@@ -8,6 +8,8 @@ import React, {
 } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useSocket } from "../../context/SocketContext";
+import TableColumnFilter from "../../components/TableColumnFilter";
+
 import {
   completeFMSTask,
   exportMyTasks,
@@ -213,14 +215,14 @@ const TaskActions = ({
   const isFms = task.taskType == "FmsInstanceTask";
 
   return (
-    <div className="flex gap-1">
-      {/* Checklist Button */}
+    <div className="grid grid-cols-3 gap-1 w-[104px]">
+      {/* Row 1: Checklist, Form, Submissions */}
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-gray-600 hover:bg-gray-50"
+            className="h-7 w-7 text-gray-600 hover:bg-gray-100"
             onClick={() => onChecklist(task)}
             disabled={
               !task.checklist ||
@@ -229,19 +231,20 @@ const TaskActions = ({
               stopped
             }
           >
-            <ClipboardList className="h-4 w-4" />
+            <ClipboardList className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>
           <p>View Checklist</p>
         </TooltipContent>
       </Tooltip>
+
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-gray-600 hover:bg-gray-50"
+            className="h-7 w-7 text-gray-600 hover:bg-gray-100"
             onClick={() => handleCompleteClick(task)}
             disabled={
               !task.createdForm ||
@@ -250,20 +253,21 @@ const TaskActions = ({
               stopped
             }
           >
-            <ListChecks className="h-4 w-4" />
+            <ListChecks className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>
           <p>View Form</p>
         </TooltipContent>
       </Tooltip>
+
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             disabled={!isFms || !task?.submissionData}
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-indigo-600 hover:bg-indigo-50"
+            className="h-7 w-7 text-indigo-600 hover:bg-indigo-50"
             onClick={() => {
               setSelectedSubmissionTask(task);
               setSubmissionModalOpen(true);
@@ -273,37 +277,36 @@ const TaskActions = ({
           </Button>
         </TooltipTrigger>
         <TooltipContent>
-          <p>View Submission's</p>
+          <p>View Submissions</p>
         </TooltipContent>
       </Tooltip>
-      {/* Complete/Reopen Button */}
+
+      {/* Row 2: Complete, Open Conversation, Raise Query */}
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             disabled={upComing || onHold || stopped || isCompleted}
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-green-600 hover:bg-green-50"
+            className="h-7 w-7 text-green-600 hover:bg-green-50"
             onClick={() => onToggleComplete(task)}
           >
-            <CheckCircle className="h-4 w-4" />
+            <CheckCircle className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>
           <p>Mark as Done</p>
         </TooltipContent>
       </Tooltip>
+
       <Tooltip>
         <TooltipTrigger asChild>
-          <div className="relative">
+          <div className="relative inline-flex">
             <Button
               disabled={assignedByUser?._id === assignedToUser?._id}
               size="icon"
               variant="ghost"
-              className="h-8 w-8 rounded-full 
-        text-blue-600 bg-blue-50 
-        hover:bg-blue-100 hover:text-blue-700 
-        transition-all duration-200"
+              className="h-7 w-7 rounded-full text-blue-600 bg-blue-50 hover:bg-blue-100 hover:text-blue-700 transition-all duration-200"
               onClick={() => {
                 setSelectedQueryTask(task);
                 setQueryDrawerOpen(true);
@@ -314,17 +317,11 @@ const TaskActions = ({
                 }));
               }}
             >
-              <MessageCircle className="h-4 w-4" />
+              <MessageCircle className="h-3.5 w-3.5" />
             </Button>
 
             {unreadCount > 0 && (
-              <span
-                className="absolute -top-1 -right-1 
-          min-w-[16px] h-[16px] px-1 
-          flex items-center justify-center 
-          text-[10px] font-bold text-white 
-          bg-red-500 rounded-full shadow"
-              >
+              <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-1 flex items-center justify-center text-[9px] font-bold text-white bg-red-500 rounded-full shadow">
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             )}
@@ -333,23 +330,21 @@ const TaskActions = ({
         <TooltipContent>
           <p>Open Conversation</p>
         </TooltipContent>
-      </Tooltip>{" "}
+      </Tooltip>
+
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             disabled={assignedByUser?._id === assignedToUser?._id}
             size="icon"
             variant="ghost"
-            className="h-8 w-8 rounded-full 
-        text-orange-600 bg-orange-50 
-        hover:bg-orange-100 hover:text-orange-700 
-        transition-all duration-200"
+            className="h-7 w-7 rounded-full text-orange-600 bg-orange-50 hover:bg-orange-100 hover:text-orange-700 transition-all duration-200"
             onClick={() => {
               setSelectedQueryTask(task);
               setRaiseQueryModalOpen(true);
             }}
           >
-            <MessageSquarePlus className="h-4 w-4" />
+            <MessageSquarePlus className="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>
@@ -359,8 +354,10 @@ const TaskActions = ({
     </div>
   );
 };
+
 const getFieldKey = (fieldName) =>
   fieldName.replace(/[.[\]]/g, "_").replace(/\s+/g, "_");
+
 const buildValidationSchema = (fields) => {
   const shape = {};
 
@@ -571,6 +568,7 @@ const FmsFormModal = ({
     </div>
   );
 };
+
 // --- Helper: Pagination ---
 const Pagination = ({
   totalItems,
@@ -734,7 +732,7 @@ const FilterBar = ({
   selectedFilterTaskType,
   setSelectedFilterTaskType,
   selectedFilterStatus,
-  onFilterStatusChange, // 🟢 SYNCHRONIZED STATUS DROPDOWN CHANGE
+  onFilterStatusChange,
   showExport = false,
   onExport,
   isExporting,
@@ -743,86 +741,101 @@ const FilterBar = ({
   setDateRange,
   isDoThisEnable,
   isFMSEnable,
+  taskFilterColumns,
+  columnFilters,
+  onApplyColumnFilters,
 }) => (
-  <div className="flex flex-col md:flex-row gap-3 mb-1 p-4 bg-gray-50 rounded-lg border">
-    <div className="relative flex-1">
-      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-      <Input
-        placeholder="Search by Task ID or Title..."
-        className="pl-10 bg-white"
-        value={searchTerm}
-        onChange={(e) => setSearchTerm(e.target.value)}
-      />
-    </div>
-    <div>
-      <RangePicker
-        value={dateRange}
-        onChange={(dates) => setDateRange(dates)}
-        format="DD MMM YYYY"
-        style={{ height: "36px" }}
-      />
-    </div>
+  <div className="flex flex-col gap-3 mb-1 p-4 bg-gray-50 rounded-lg border">
+    <div className="flex flex-col md:flex-row gap-3">
+      <div className="relative flex-1">
+        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+        <Input
+          placeholder="Search by Task ID or Title..."
+          className="pl-10 bg-white"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+        />
+      </div>
+      <div>
+        <RangePicker
+          value={dateRange}
+          onChange={(dates) => setDateRange(dates)}
+          format="DD MMM YYYY"
+          style={{ height: "36px" }}
+        />
+      </div>
 
-    <div className="flex flex-col sm:flex-row gap-2 flex-1">
-      {(isDoThisEnable || isFMSEnable) && !(!isDoThisEnable && isFMSEnable) && (
+      <div className="flex flex-col sm:flex-row gap-2 flex-1">
+        {(isDoThisEnable || isFMSEnable) &&
+          !(!isDoThisEnable && isFMSEnable) && (
+            <Select
+              value={selectedFilterTaskType}
+              onValueChange={setSelectedFilterTaskType}
+            >
+              <SelectTrigger className="w-full bg-white">
+                <SelectValue placeholder="All Types" />
+              </SelectTrigger>
+
+              <SelectContent>
+                <SelectItem value="all">All Types</SelectItem>
+
+                {isDoThisEnable && (
+                  <>
+                    <SelectItem value="DelegationTask">Delegation</SelectItem>
+                    <SelectItem value="RecurringTask">Recurring</SelectItem>
+                  </>
+                )}
+              </SelectContent>
+            </Select>
+          )}
         <Select
-          value={selectedFilterTaskType}
-          onValueChange={setSelectedFilterTaskType}
+          value={selectedFilterStatus}
+          onValueChange={onFilterStatusChange}
         >
           <SelectTrigger className="w-full bg-white">
-            <SelectValue placeholder="All Types" />
+            <SelectValue placeholder="All Statuses" />
           </SelectTrigger>
-
           <SelectContent>
-            <SelectItem value="all">All Types</SelectItem>
-
-            {isDoThisEnable && (
-              <>
-                <SelectItem value="DelegationTask">Delegation</SelectItem>
-                <SelectItem value="RecurringTask">Recurring</SelectItem>
-              </>
-            )}
+            <SelectItem value="all">All Statuses</SelectItem>
+            <SelectItem value="Pending">Pending</SelectItem>
+            <SelectItem value="Completed">Completed</SelectItem>
+            <SelectItem value="Overdue">Overdue</SelectItem>
+            <SelectItem value="Delayed">Delayed</SelectItem>
+            {isFMSEnable && <SelectItem value="Stopped">Stopped</SelectItem>}
           </SelectContent>
         </Select>
+      </div>
+
+      {showExport && (
+        <Button
+          className="bg-gray-800 hover:bg-gray-900 text-white whitespace-nowrap"
+          onClick={onExport}
+          disabled={isExporting}
+        >
+          {isExporting ? (
+            <>
+              <RefreshCcw className="mr-2 h-4 w-4 animate-spin" /> Exporting...
+            </>
+          ) : (
+            <>
+              <Upload className="mr-2 h-4 w-4" /> Export CSV
+            </>
+          )}
+        </Button>
       )}
-      <Select
-        value={selectedFilterStatus}
-        onValueChange={onFilterStatusChange} // 🟢 SYNCHRONIZED DROPDOWN CHANGE
-      >
-        <SelectTrigger className="w-full bg-white">
-          <SelectValue placeholder="All Statuses" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">All Statuses</SelectItem>
-          <SelectItem value="Pending">Pending</SelectItem>
-          <SelectItem value="Completed">Completed</SelectItem>
-          <SelectItem value="Overdue">Overdue</SelectItem>
-          <SelectItem value="Delayed">Delayed</SelectItem>
-          {isFMSEnable && <SelectItem value="Stopped">Stopped</SelectItem>}
-        </SelectContent>
-      </Select>
     </div>
 
-    {showExport && (
-      <Button
-        className="bg-gray-800 hover:bg-gray-900 text-white whitespace-nowrap"
-        onClick={onExport}
-        disabled={isExporting}
-      >
-        {isExporting ? (
-          <>
-            <RefreshCcw className="mr-2 h-4 w-4 animate-spin" /> Exporting...
-          </>
-        ) : (
-          <>
-            <Upload className="mr-2 h-4 w-4" /> Export CSV
-          </>
-        )}
-      </Button>
-    )}
+    {/* Universal Column Filter Bar */}
+    <TableColumnFilter
+      columns={taskFilterColumns}
+      activeFilters={columnFilters}
+      onApplyFilters={onApplyColumnFilters}
+    />
   </div>
 );
+
 let persistedScrollLeft = 0;
+
 // --- Helper: Main Table ---
 const TodayTasksTable = ({
   tasks,
@@ -842,6 +855,8 @@ const TodayTasksTable = ({
   setSubmissionModalOpen,
   setSelectedSubmissionTask,
   canUpdate,
+  sortConfig,
+  onSort,
 }) => {
   const combinedTasks = [...(tasks || []), ...(upcomingRecurringTasks || [])];
   const wrapperRef = useRef(null);
@@ -849,18 +864,15 @@ const TodayTasksTable = ({
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
 
-    // Shadcn <Table> creates an inner div with overflow-auto; fallback to wrapper itself
     const scrollEl =
       wrapper.querySelector("[data-slot='table-container']") ||
       wrapper.querySelector(".overflow-auto") ||
       wrapper;
 
-    // 1. Immediately restore saved right-side scroll position
     if (persistedScrollLeft > 0) {
       scrollEl.scrollLeft = persistedScrollLeft;
     }
 
-    // 2. Listen to user horizontal scrolling and save position
     const onScroll = () => {
       persistedScrollLeft = scrollEl.scrollLeft;
     };
@@ -868,27 +880,32 @@ const TodayTasksTable = ({
     scrollEl.addEventListener("scroll", onScroll, { passive: true });
     return () => scrollEl.removeEventListener("scroll", onScroll);
   });
+
   return (
     <div
       ref={wrapperRef}
       className="overflow-x-auto border rounded-lg bg-white"
     >
-      <Table storageKey="my-tasks-table">
+      <Table
+        storageKey="my-tasks-table"
+        sortConfig={sortConfig}
+        onSort={onSort}
+      >
         <TableHeader className="bg-gray-50">
           <TableRow>
             <TableHead>Sr. No.</TableHead>
-            <TableHead>Task Id</TableHead>
-            <TableHead>Task Title</TableHead>
+            <TableHead sortKey="TaskId">Task Id</TableHead>
+            <TableHead sortKey="title">Task Title</TableHead>
             <TableHead>Assigned By</TableHead>
             <TableHead>Assigned To</TableHead>
             <TableHead>Description</TableHead>
             <TableHead>Type</TableHead>
             <TableHead>Attachment</TableHead>
-            <TableHead>Start Date & Time</TableHead>{" "}
-            <TableHead>Due Date & Time</TableHead>
-            <TableHead>Frequency</TableHead>
+            <TableHead sortKey="startDate">Start Date & Time</TableHead>
+            <TableHead sortKey="dueDate">Due Date & Time</TableHead>
+            <TableHead sortKey="frequency">Frequency</TableHead>
             <TableHead>Time Left</TableHead>
-            <TableHead>Status</TableHead>
+            <TableHead sortKey="status">Status</TableHead>
             {canUpdate && <TableHead>Actions</TableHead>}
           </TableRow>
         </TableHeader>
@@ -1244,7 +1261,7 @@ const TodayTasksTable = ({
           ) : (
             <TableRow>
               <TableCell
-                colSpan={14}
+                colSpan={canUpdate ? 14 : 13}
                 className="text-center py-8 text-gray-500"
               >
                 No tasks found for this filter
@@ -1265,8 +1282,83 @@ const MyTask = () => {
   const currentUser = useSelector((state) => state.users.currentUser);
   const source = location.state?.source;
   const { permissions, isSuper } = useSelector((state) => state.permissions);
+  const taskId = searchParams.get("taskId");
+  const {
+    tasks: fetchedTasks,
+    upcomingRecurringTasks,
+    taskCounts,
+    status,
+    error,
+    totalTasks,
+  } = useSelector((state) => state.myTasks);
 
-  // Destructure clean capability flags
+  const [columnFilters, setColumnFilters] = useState([]);
+  const [sortConfig, setSortConfig] = useState(null);
+  const [allUsers, setAllUsers] = useState([]);
+  const taskFilterColumns = useMemo(() => {
+    // 1. Users options from already-loaded allUsers
+    const userOptions = (allUsers || []).map((u) => ({
+      label: u.name,
+      value: u._id, // Backend already handles ObjectId directly!
+    }));
+
+    // 2. Frequency fixed options
+    const frequencyOptions = [
+      { label: "Daily", value: "Daily" },
+      { label: "Weekly", value: "Weekly" },
+      { label: "Bi-weekly", value: "Bi-weekly" },
+      { label: "Fortnightly", value: "Fortnightly" },
+      { label: "Monthly", value: "Monthly" },
+      { label: "Quarterly", value: "Quarterly" },
+      { label: "Half Yearly", value: "Half Yearly" },
+      { label: "Yearly", value: "Yearly" },
+    ];
+
+    return [
+      { key: "TaskId", label: "Task ID", type: "text" },
+      { key: "title", label: "Task Title", type: "text" },
+      {
+        key: "assignedBy",
+        label: "Assigned By",
+        type: "select",
+        options: userOptions,
+      },
+      {
+        key: "assignedTo",
+        label: "Assigned To",
+        type: "select",
+        options: userOptions,
+      },
+      {
+        key: "type",
+        label: "Type",
+        type: "select",
+        options: [
+          { label: "Delegation", value: "Delegation" },
+          { label: "Recurring", value: "Recurring" },
+        ],
+      },
+      { key: "startDate", label: "Start Date", type: "date" },
+      { key: "dueDate", label: "Due Date", type: "date" },
+      {
+        key: "frequency",
+        label: "Frequency",
+        type: "select",
+        options: frequencyOptions,
+      },
+      {
+        key: "status",
+        label: "Status",
+        type: "select",
+        options: [
+          { label: "Pending", value: "Pending" },
+          { label: "Completed", value: "Completed" },
+          { label: "Overdue", value: "Overdue" },
+          { label: "Delayed", value: "Delayed" },
+        ],
+      },
+    ];
+  }, [allUsers, fetchedTasks]);
   const { canRead, canUpdate } = getSubmodulePermissions(
     permissions,
     "delegated_recurring",
@@ -1278,16 +1370,6 @@ const MyTask = () => {
     localStorage.setItem("redirectAfterLogin", redirectPath);
   }
 
-  const taskId = searchParams.get("taskId");
-  const {
-    tasks: fetchedTasks,
-    upcomingRecurringTasks,
-    taskCounts,
-    status,
-    error,
-    totalTasks,
-  } = useSelector((state) => state.myTasks);
-
   const fetchTaskById = async () => {
     try {
       const res = await api.get(`/tasks/${taskId}`);
@@ -1298,7 +1380,7 @@ const MyTask = () => {
       const assignedToId =
         task?.assignedTo?._id?.toString() || task?.assignedTo?.id?.toString();
 
-      const hasAccess = currentUserId === assignedToId;
+      const hasAccess = currentUserId === assignedToId || isSuper;
       if (!hasAccess) return;
 
       setSelectedQueryTask(task);
@@ -1411,13 +1493,14 @@ const MyTask = () => {
   const [submissionModalOpen, setSubmissionModalOpen] = useState(false);
   const [selectedSubmissionTask, setSelectedSubmissionTask] = useState(null);
 
+  const effectiveRole = currentUser?.role?.name || Cookies.get("role") || "";
+
   useEffect(() => {
     if (currentUser?._id) {
       dispatch(fetchTaskCounts(currentUser._id));
     }
   }, [currentUser, dispatch, refetch]);
 
-  const [allUsers, setAllUsers] = useState([]);
   useEffect(() => {
     const fetchUsers = async () => {
       try {
@@ -1444,39 +1527,61 @@ const MyTask = () => {
     selectedFilterTaskType,
     debouncedSearch,
     dateRange,
+    columnFilters,
+    sortConfig,
   ]);
+
+  const buildFilterPayload = useCallback(
+    () => ({
+      userId: currentUser?._id,
+      role: effectiveRole,
+      isSuper,
+      page: localCurrentPage,
+      limit: localItemsPerPage,
+      dateRange,
+      search: debouncedSearch || undefined,
+      columnFilters,
+      sortBy: sortConfig?.key || null,
+      sortOrder: sortConfig?.direction || "desc",
+      filters: {
+        stat: selectedStatFilter || null,
+        taskCategory: selectedStatFilter
+          ? null
+          : activeTab === "today"
+            ? "today_backlog"
+            : activeTab === "upcoming"
+              ? "upcoming"
+              : activeTab === "completed"
+                ? "completed"
+                : null,
+        taskType:
+          selectedFilterTaskType === "all" ? null : selectedFilterTaskType,
+        status: selectedFilterStatus === "all" ? null : selectedFilterStatus,
+      },
+    }),
+    [
+      currentUser?._id,
+      effectiveRole,
+      isSuper,
+      localCurrentPage,
+      localItemsPerPage,
+      dateRange,
+      debouncedSearch,
+      columnFilters,
+      sortConfig,
+      selectedStatFilter,
+      activeTab,
+      selectedFilterTaskType,
+      selectedFilterStatus,
+    ],
+  );
 
   useEffect(() => {
     let mounted = true;
     if (currentUser?._id) {
       setIsFetching(true);
       dispatch(getMyTaskStats({ userId: currentUser._id }));
-      dispatch(
-        getFilterTasks({
-          userId: currentUser._id,
-          page: localCurrentPage,
-          limit: localItemsPerPage,
-          dateRange,
-          search: debouncedSearch || undefined,
-
-          filters: {
-            stat: selectedStatFilter || null,
-            taskCategory: selectedStatFilter
-              ? null
-              : activeTab === "today"
-                ? "today_backlog"
-                : activeTab === "upcoming"
-                  ? "upcoming"
-                  : activeTab === "completed"
-                    ? "completed"
-                    : null,
-            taskType:
-              selectedFilterTaskType === "all" ? null : selectedFilterTaskType,
-            status:
-              selectedFilterStatus === "all" ? null : selectedFilterStatus,
-          },
-        }),
-      )
+      dispatch(getFilterTasks(buildFilterPayload()))
         .catch(() => {})
         .finally(() => {
           if (mounted) setIsFetching(false);
@@ -1485,20 +1590,7 @@ const MyTask = () => {
     return () => {
       mounted = false;
     };
-  }, [
-    currentUser,
-    dispatch,
-    activeTab,
-    selectedStatFilter,
-    selectedFilterStatus,
-    selectedFilterTaskType,
-    localCurrentPage,
-    localItemsPerPage,
-    debouncedSearch,
-    dateRange,
-    refetch,
-    refreshUI,
-  ]);
+  }, [currentUser, dispatch, buildFilterPayload, refetch, refreshUI]);
 
   const handleExport = async () => {
     try {
@@ -1507,9 +1599,13 @@ const MyTask = () => {
       const response = await dispatch(
         exportMyTasks({
           userId: currentUser._id,
+          role: effectiveRole,
+          isSuper,
           dateRange,
           search: debouncedSearch || undefined,
-
+          columnFilters,
+          sortBy: sortConfig?.key || null,
+          sortOrder: sortConfig?.direction || "desc",
           filters: {
             stat: selectedStatFilter || null,
             taskCategory: selectedStatFilter
@@ -1556,12 +1652,6 @@ const MyTask = () => {
           ? new Date(task.dueDate).toLocaleDateString()
           : "-",
         Delay: task?.delay || "-",
-        // "Created At": task?.createdAt
-        //   ? new Date(task.createdAt).toLocaleString()
-        //   : "-",
-        // "Updated At": task?.updatedAt
-        //   ? new Date(task.updatedAt).toLocaleString()
-        //   : "-",
       }));
 
       const worksheet = XLSX.utils.json_to_sheet(dataToExport);
@@ -1618,29 +1708,7 @@ const MyTask = () => {
   const handleSaveEdit = async () => {
     setIsEditOpen(false);
     toast.success("Task updated");
-    dispatch(
-      getFilterTasks({
-        userId: currentUser._id,
-        page: localCurrentPage,
-        limit: localItemsPerPage,
-        search: debouncedSearch || undefined,
-        filters: {
-          stat: selectedStatFilter || null,
-          taskCategory: selectedStatFilter
-            ? null
-            : activeTab === "today"
-              ? "today_backlog"
-              : activeTab === "upcoming"
-                ? "upcoming"
-                : activeTab === "completed"
-                  ? "completed"
-                  : null,
-          taskType:
-            selectedFilterTaskType === "all" ? null : selectedFilterTaskType,
-          status: selectedFilterStatus === "all" ? null : selectedFilterStatus,
-        },
-      }),
-    );
+    dispatch(getFilterTasks(buildFilterPayload()));
   };
 
   const handleToggleComplete = (task) => {
@@ -1698,30 +1766,7 @@ const MyTask = () => {
       await api.delete(`/tasks/${taskToDelete._id}`);
       setIsDeleteOpen(false);
       toast.success("Deleted");
-      dispatch(
-        getFilterTasks({
-          userId: currentUser._id,
-          page: localCurrentPage,
-          limit: localItemsPerPage,
-          search: debouncedSearch || undefined,
-          filters: {
-            stat: selectedStatFilter || null,
-            taskCategory: selectedStatFilter
-              ? null
-              : activeTab === "today"
-                ? "today_backlog"
-                : activeTab === "upcoming"
-                  ? "upcoming"
-                  : activeTab === "completed"
-                    ? "completed"
-                    : null,
-            taskType:
-              selectedFilterTaskType === "all" ? null : selectedFilterTaskType,
-            status:
-              selectedFilterStatus === "all" ? null : selectedFilterStatus,
-          },
-        }),
-      );
+      dispatch(getFilterTasks(buildFilterPayload()));
       dispatch(fetchTaskCounts(currentUser._id));
     } catch (e) {
       toast.error("Failed");
@@ -1820,7 +1865,7 @@ const MyTask = () => {
   }, []);
 
   const role = Cookies.get("role") || "";
-  const isSuperUser = role === "Super";
+  const isSuperUser = role === "Super" || isSuper;
   const isModuleEnabled = (moduleKey) => {
     if (isSuperUser) return true;
     return modules.some((m) => m.moduleKey === moduleKey && m.isEnabled);
@@ -1857,34 +1902,7 @@ const MyTask = () => {
               size="sm"
               onClick={() => {
                 dispatch(fetchTaskCounts(currentUser._id));
-                dispatch(
-                  getFilterTasks({
-                    userId: currentUser._id,
-                    page: localCurrentPage,
-                    limit: localItemsPerPage,
-                    search: debouncedSearch || undefined,
-                    filters: {
-                      stat: selectedStatFilter || null,
-                      taskCategory: selectedStatFilter
-                        ? null
-                        : activeTab === "today"
-                          ? "today_backlog"
-                          : activeTab === "upcoming"
-                            ? "upcoming"
-                            : activeTab === "completed"
-                              ? "completed"
-                              : null,
-                      taskType:
-                        selectedFilterTaskType === "all"
-                          ? null
-                          : selectedFilterTaskType,
-                      status:
-                        selectedFilterStatus === "all"
-                          ? null
-                          : selectedFilterStatus,
-                    },
-                  }),
-                );
+                dispatch(getFilterTasks(buildFilterPayload()));
               }}
             >
               <RefreshCcw className="w-4 h-4 mr-2" /> Refresh Stats
@@ -1917,7 +1935,7 @@ const MyTask = () => {
                 selectedFilterTaskType={selectedFilterTaskType}
                 setSelectedFilterTaskType={setSelectedFilterTaskType}
                 selectedFilterStatus={selectedFilterStatus}
-                onFilterStatusChange={handleDropdownStatusChange} // 🟢 SYNCHRONIZED STATUS CHANGE
+                onFilterStatusChange={handleDropdownStatusChange}
                 showExport={true}
                 onExport={handleExport}
                 isExporting={isExporting}
@@ -1926,6 +1944,12 @@ const MyTask = () => {
                 setDateRange={setDateRange}
                 isDoThisEnable={isDoThisEnable}
                 isFMSEnable={isFMSEnable}
+                taskFilterColumns={taskFilterColumns}
+                columnFilters={columnFilters}
+                onApplyColumnFilters={(next) => {
+                  setColumnFilters(next);
+                  setLocalCurrentPage(1);
+                }}
               />
 
               {/* DATA TABLE */}
@@ -1984,6 +2008,11 @@ const MyTask = () => {
                         setSubmissionModalOpen={setSubmissionModalOpen}
                         setSelectedSubmissionTask={setSelectedSubmissionTask}
                         canUpdate={canUpdate}
+                        sortConfig={sortConfig}
+                        onSort={(nextSort) => {
+                          setSortConfig(nextSort);
+                          setLocalCurrentPage(1);
+                        }}
                       />
                     </TooltipProvider>
 
