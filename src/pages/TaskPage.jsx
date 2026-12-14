@@ -2,20 +2,12 @@ import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import api from "../lib/api";
 import { fetchTasks } from "../redux/slices/task/taskSlice";
-
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  Button,
-} from "../components/ui/index.jsx";
+import { fetchUsers } from "../redux/slices/user/userSlice.js";
+import { getSubmodulePermissions } from "../utils/permissionUtils.js";
 
 import CreateTaskForm from "../components/CreateTaskForm";
 import TaskTable from "../components/TaskTable";
-import { fetchUsers } from "../redux/slices/user/userSlice.js";
-import { getSubmodulePermissions } from "../utils/permissionUtils.js";
+import DescriptionDialog from "../components/DescriptionDialog"; // Adjust path if needed
 
 const TaskPage = () => {
   const { permissions, isSuper } = useSelector((state) => state.permissions);
@@ -34,13 +26,9 @@ const TaskPage = () => {
   const [workingWeeks, setWorkingWeeks] = useState(null);
 
   const dispatch = useDispatch();
-  const {
-    tasks,
-    totalTasks,
-    currentPage,
-    perPage,
-    status,
-  } = useSelector((state) => state.tasks);
+  const { tasks, totalTasks, currentPage, perPage, status } = useSelector(
+    (state) => state.tasks,
+  );
   const { currentUser } = useSelector((state) => state.users);
 
   const tasksLoading = status === "loading";
@@ -49,18 +37,21 @@ const TaskPage = () => {
     let mounted = true;
     const loadData = async () => {
       try {
-        const [userRes, deptRes, holidayRes, workingWeekRes] = await Promise.all([
-          api.get("/setup/users/filter-allUsers"),
-          api.get("/setup/departments/allDepartments"),
-          api.get("/setup/holiday/allHolidays"),
-          api.get("/setup/working-week"),
-        ]);
+        const [userRes, deptRes, holidayRes, workingWeekRes] =
+          await Promise.all([
+            api.get("/setup/users/filter-allUsers"),
+            api.get("/setup/departments/allDepartments"),
+            api.get("/setup/holiday/allHolidays"),
+            api.get("/setup/working-week"),
+          ]);
 
         if (mounted) {
           setUsers(userRes?.data?.data || []);
           setDepartments(deptRes?.data?.data || []);
           setHolidays(holidayRes?.data?.data || []);
-          setWorkingWeeks(workingWeekRes?.data?.data?.workingWeek?.workingDays || null);
+          setWorkingWeeks(
+            workingWeekRes?.data?.data?.workingWeek?.workingDays || null,
+          );
         }
       } catch (err) {
         console.error("Failed to load initial data:", err);
@@ -84,7 +75,7 @@ const TaskPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50/30 p-4 font-sans">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50/40 p-4 space-y-4 font-sans">
       {canCreate && (
         <CreateTaskForm
           users={users}
@@ -114,21 +105,12 @@ const TaskPage = () => {
         canDelete={canDelete}
       />
 
-      <Dialog open={isDescriptionDialogOpen} onOpenChange={setIsDescriptionDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Full Task Description</DialogTitle>
-          </DialogHeader>
-          <div className="py-4">
-            <p className="text-sm text-gray-700 whitespace-pre-wrap">{fullDescription}</p>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDescriptionDialogOpen(false)}>
-              Close
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DescriptionDialog
+        open={isDescriptionDialogOpen}
+        onOpenChange={setIsDescriptionDialogOpen}
+        title="Full Task Description"
+        description={fullDescription}
+      />
     </div>
   );
 };

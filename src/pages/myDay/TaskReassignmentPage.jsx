@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from "react";
 import {
   Card,
   Select,
-  Table,
   Button,
   Tag,
   Space,
@@ -17,28 +16,35 @@ import {
   Statistic,
   List,
   Checkbox,
-  Divider,
   Segmented,
   Alert,
+  Pagination,
 } from "antd";
 import {
   UserOutlined,
-  SwapOutlined,
   CalendarOutlined,
   CheckCircleOutlined,
   InboxOutlined,
-  ReloadOutlined,
   DeploymentUnitOutlined,
-  CheckSquareOutlined,
   AlertOutlined,
   ThunderboltOutlined,
   ClockCircleOutlined,
   BankOutlined,
+  DownOutlined,
+  RightOutlined,
 } from "@ant-design/icons";
 import api from "../../lib/api";
 import { formatLabel } from "../../lib/utilFunctions";
 import { useSelector } from "react-redux";
 import { getSubmodulePermissions } from "../../utils/permissionUtils";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from "../../components/ui/table";
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -49,21 +55,27 @@ export default function TaskReassignmentPage() {
   const [departments, setDepartments] = useState([]);
 
   const [fromUserId, setFromUserId] = useState(null);
-  const [toDepartmentId, setToDepartmentId] = useState(null); // 🟢 NEW: Target Department ID
+  const [toDepartmentId, setToDepartmentId] = useState(null);
   const [toUserId, setToUserId] = useState(null);
 
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
   const [selectedRowData, setSelectedRowData] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [taskFrequency, setTaskFrequency] = useState("one-time");
+  const [expandedRowKeys, setExpandedRowKeys] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [sortConfig, setSortConfig] = useState(null);
+  const [tasksLoading, setTasksLoading] = useState(false);
+
   const { permissions, isSuper } = useSelector((state) => state.permissions);
 
-  // Destructure clean capability flags
   const { canCreate, canRead, canUpdate, canDelete } = getSubmodulePermissions(
     permissions,
     "task_reassigning",
     isSuper,
   );
+
   // 1. Fetch Departments
   const fetchDepartments = async () => {
     try {
@@ -93,6 +105,7 @@ export default function TaskReassignmentPage() {
   // 3. Fetch Assigned Tasks
   const fetchTask = async () => {
     try {
+      setTasksLoading(true);
       const res = await api.post("/tasks/filter", {
         userId: fromUserId,
         filters: {
@@ -102,9 +115,12 @@ export default function TaskReassignmentPage() {
         page: 1,
       });
       const task = res.data.data;
-      setTasks(task);
+      setTasks(task || []);
+      setCurrentPage(1);
     } catch (error) {
       console.error(error);
+    } finally {
+      setTasksLoading(false);
     }
   };
 
@@ -126,22 +142,36 @@ export default function TaskReassignmentPage() {
     (t) => t.status === "Delayed",
   ).length;
 
-  // 🟢 Target Department badalne par Target User reset hoga aur Filter honge
+  // Sorting & Pagination for Custom Table
+  const sortedTasks = useMemo(() => {
+    if (!sortConfig?.key) return finalTasks;
+    return [...finalTasks].sort((a, b) => {
+      const valA = a[sortConfig.key] || "";
+      const valB = b[sortConfig.key] || "";
+      const cmp = String(valA).localeCompare(String(valB), undefined, {
+        numeric: true,
+      });
+      return sortConfig.direction === "asc" ? cmp : -cmp;
+    });
+  }, [finalTasks, sortConfig]);
+
+  const paginatedTasks = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return sortedTasks.slice(start, start + pageSize);
+  }, [sortedTasks, currentPage, pageSize]);
+
   const handleToDepartmentChange = (deptId) => {
     setToDepartmentId(deptId);
-    setToUserId(null); // Clear selected user when department changes
+    setToUserId(null);
   };
 
-  // 🟢 Filter users belonging to selected target department
   const availableTargetUsers = useMemo(() => {
     if (!toDepartmentId) return [];
 
     return users.filter((u) => {
-      // Exclude Owner roles & Source User
       if (u?.role?.name === "Owner") return false;
       if ((u?._id || u?.id) === fromUserId) return false;
 
-      // Check if user belongs to selected department
       const userDepts = Array.isArray(u.department) ? u.department : [];
       return userDepts.some(
         (d) => String(d?._id || d) === String(toDepartmentId),
@@ -152,8 +182,54 @@ export default function TaskReassignmentPage() {
   const handleFromUserChange = (value) => {
     setFromUserId(value);
     setSelectedRowKeys([]);
+    setSelectedRowData([]);
+    setExpandedRowKeys([]);
+    setCurrentPage(1);
     if (value === toUserId) setToUserId(null);
   };
+
+  const handleSelectAllCurrentPage = (checked) => {
+    const pageIds = paginatedTasks.map((t) => t._id);
+    if (checked) {
+      const mergedKeys = Array.from(new Set([...selectedRowKeys, ...pageIds]));
+      const mergedData = finalTasks.filter((t) => mergedKeys.includes(t._id));
+      setSelectedRowKeys(mergedKeys);
+      setSelectedRowData(mergedData);
+    } else {
+      const remainingKeys = selectedRowKeys.filter(
+        (id) => !pageIds.includes(id),
+      );
+      const remainingData = finalTasks.filter((t) =>
+        remainingKeys.includes(t._id),
+      );
+      setSelectedRowKeys(remainingKeys);
+      setSelectedRowData(remainingData);
+    }
+  };
+
+  const handleSelectSingleRow = (record, checked) => {
+    if (checked) {
+      setSelectedRowKeys((prev) => [...prev, record._id]);
+      setSelectedRowData((prev) => [...prev, record]);
+    } else {
+      setSelectedRowKeys((prev) => prev.filter((id) => id !== record._id));
+      setSelectedRowData((prev) => prev.filter((r) => r._id !== record._id));
+    }
+  };
+
+  const toggleExpandRow = (id) => {
+    setExpandedRowKeys((prev) =>
+      prev.includes(id) ? prev.filter((k) => k !== id) : [...prev, id],
+    );
+  };
+
+  const isAllPageSelected =
+    paginatedTasks.length > 0 &&
+    paginatedTasks.every((t) => selectedRowKeys.includes(t._id));
+
+  const isSomePageSelected =
+    paginatedTasks.some((t) => selectedRowKeys.includes(t._id)) &&
+    !isAllPageSelected;
 
   const handleReassignmentSave = async () => {
     if (!toDepartmentId) {
@@ -171,7 +247,6 @@ export default function TaskReassignmentPage() {
 
     const targetUserObj = users.find((u) => (u._id || u.id) === toUserId);
 
-    // 🟢 Payload includes both newly assigned user & their target department
     const payload = {
       assignedTo: toUserId,
       departmentOfAssignToUser: toDepartmentId,
@@ -196,6 +271,7 @@ export default function TaskReassignmentPage() {
       );
       fetchTask();
       setSelectedRowKeys([]);
+      setSelectedRowData([]);
     } catch (error) {
       console.error("Reassignment batch execution error:", error);
       message.error(
@@ -207,139 +283,20 @@ export default function TaskReassignmentPage() {
     }
   };
 
-  const columns = [
-    {
-      title: "Task Tracking ID",
-      dataIndex: "TaskId",
-      key: "TaskId",
-      width: "180px",
-      render: (text) => (
-        <Text
-          strong
-          style={{
-            fontFamily: "var(--ant-font-family-code, monospace)",
-            color: token.colorTextSecondary,
-          }}
-        >
-          {text}
-        </Text>
-      ),
-    },
-    {
-      title: "Task Details / Context",
-      dataIndex: "title",
-      key: "title",
-      render: (_, record) => (
-        <Space direction="vertical" size={2}>
-          <Space size={8}>
-            <Text style={{ fontWeight: 600, fontSize: "14px" }}>
-              {record.title}
-            </Text>
-            {record.isReopen && (
-              <Tooltip title={`Reason: ${record.reopenedReason}`}>
-                <Tag
-                  color="volcano"
-                  style={{
-                    border: "none",
-                    borderRadius: "2px",
-                    fontWeight: 500,
-                    fontSize: "11px",
-                  }}
-                >
-                  Reopened
-                </Tag>
-              </Tooltip>
-            )}
-          </Space>
-          <Paragraph
-            type="secondary"
-            style={{ margin: 0, fontSize: "12px", maxWidth: "500px" }}
-            ellipsis={{ rows: 1 }}
-          >
-            {record.description}
-          </Paragraph>
-        </Space>
-      ),
-    },
-    {
-      title: "Type",
-      dataIndex: "taskType",
-      key: "taskType",
-      render: (_, record) => (
-        <Space direction="vertical" size={2}>
-          <Text style={{ fontWeight: 600, fontSize: "14px" }}>
-            {record.taskType === "FmsInstanceTask"
-              ? "FMS"
-              : formatLabel(record.taskType)}
-          </Text>
-        </Space>
-      ),
-    },
-    {
-      title: "Status",
-      dataIndex: "status",
-      key: "status",
-      width: "160px",
-      render: (status) => {
-        const statusConfig = {
-          Pending: { color: "warning", textColor: "#d97706" },
-          "In Progress": { color: "processing", textColor: "#1677ff" },
-          Completed: { color: "success", textColor: "#16a34a" },
-          Delayed: { color: "error", textColor: "#dc2626" },
-          Overdue: { color: "error", textColor: "#b91c1c" },
-          Upcoming: { color: "default", textColor: "#52b1ff" },
-          Delegated: { color: "processing", textColor: "#7c3aed" },
-          Cancelled: { color: "default", textColor: "#6b7280" },
-          Rejected: { color: "error", textColor: "#ef4444" },
-          Approved: { color: "success", textColor: "#22c55e" },
-          Review: { color: "warning", textColor: "#f59e0b" },
-          Hold: { color: "warning", textColor: "#ca8a04" },
-        };
-
-        const currentStatus = statusConfig[status] || {
-          color: "default",
-          textColor: "#6b7280",
-        };
-
-        return (
-          <Badge
-            status={currentStatus.color}
-            text={
-              <Text
-                style={{
-                  fontSize: "13px",
-                  fontWeight: 500,
-                  color: currentStatus.textColor,
-                }}
-              >
-                {status || "-"}
-              </Text>
-            }
-          />
-        );
-      },
-    },
-    {
-      title: "Target Due Date",
-      key: "dueDate",
-      width: "160px",
-      render: (_, record) => {
-        if (!record.dueDate) return <Text type="secondary">—</Text>;
-        const rawDate = new Date(record.dueDate);
-        const formatted = rawDate.toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        });
-        return (
-          <Space size={6} style={{ color: token.colorTextDescription }}>
-            <CalendarOutlined style={{ fontSize: "12px" }} />
-            <span style={{ fontSize: "13px" }}>{formatted}</span>
-          </Space>
-        );
-      },
-    },
-  ];
+  const statusConfig = {
+    Pending: { color: "warning", textColor: "#d97706" },
+    "In Progress": { color: "processing", textColor: "#1677ff" },
+    Completed: { color: "success", textColor: "#16a34a" },
+    Delayed: { color: "error", textColor: "#dc2626" },
+    Overdue: { color: "error", textColor: "#b91c1c" },
+    Upcoming: { color: "default", textColor: "#52b1ff" },
+    Delegated: { color: "processing", textColor: "#7c3aed" },
+    Cancelled: { color: "default", textColor: "#6b7280" },
+    Rejected: { color: "error", textColor: "#ef4444" },
+    Approved: { color: "success", textColor: "#22c55e" },
+    Review: { color: "warning", textColor: "#f59e0b" },
+    Hold: { color: "warning", textColor: "#ca8a04" },
+  };
 
   return (
     <div
@@ -382,6 +339,7 @@ export default function TaskReassignmentPage() {
               onChange={(value) => {
                 setTaskFrequency(value);
                 setSelectedRowKeys([]);
+                setSelectedRowData([]);
               }}
               options={[
                 {
@@ -539,7 +497,7 @@ export default function TaskReassignmentPage() {
         )}
       </div>
 
-      {/* 2. TOP FILTER CONTROLS BAR (3 STEPS: Source User -> Target Dept -> Target User) */}
+      {/* 2. TOP FILTER CONTROLS BAR */}
       <Card
         bordered={false}
         style={{
@@ -619,7 +577,7 @@ export default function TaskReassignmentPage() {
             </Space>
           </Col>
 
-          {/* STEP 2: Target Department Dropdown (NEW) */}
+          {/* STEP 2: Target Department Dropdown */}
           <Col xs={24} md={8}>
             <Space direction="vertical" size={4} style={{ width: "100%" }}>
               <Text
@@ -651,7 +609,7 @@ export default function TaskReassignmentPage() {
             </Space>
           </Col>
 
-          {/* STEP 3: Target Destination User (Filtered by Selected Department) */}
+          {/* STEP 3: Target Destination User */}
           <Col xs={24} md={8}>
             <Space direction="vertical" size={4} style={{ width: "100%" }}>
               <Text
@@ -787,427 +745,617 @@ export default function TaskReassignmentPage() {
         </div>
       )}
 
-      {/* 4. BOTTOM WORKLOAD LEDGER TABLE AREA */}
-      <Card
-        bordered={false}
-        style={{
-          boxShadow:
-            "0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03)",
-          borderRadius: "8px",
-          background: "#fff",
-          border: "1px solid #f0f0f0",
-        }}
-        bodyStyle={{ padding: "0px" }}
-      >
+      {/* 4. BOTTOM WORKLOAD LEDGER TABLE AREA (Custom Table) */}
+      <div>
         {fromUserId ? (
-          <Table
-            rowSelection={{
-              selectedRowKeys,
-              onChange: (k, record) => {
-                setSelectedRowData(record);
-                setSelectedRowKeys(k);
-              },
-            }}
-            columns={columns}
-            dataSource={finalTasks}
-            rowKey={(record) => record._id}
-            pagination={{
-              pageSize: 8,
-              showSizeChanger: false,
-              hideOnSinglePage: true,
-            }}
-            expandable={{
-              expandedRowRender: (record) => {
-                const createdDate = record?.createdAt
-                  ? new Date(record.createdAt).toLocaleString("en-IN")
-                  : "-";
-
-                const startDate = record?.startDate
-                  ? new Date(record.startDate).toLocaleString("en-IN")
-                  : "-";
-
-                const dueDate = record?.dueDate
-                  ? new Date(record.dueDate).toLocaleString("en-IN")
-                  : "-";
-
-                const completedDate = record?.completedAt
-                  ? new Date(record.completedAt).toLocaleString("en-IN")
-                  : "-";
-
-                const completedChecklist =
-                  record?.checklist?.filter((i) => i.isCompleted)?.length || 0;
-
-                const totalChecklist = record?.checklist?.length || 0;
-
-                return (
-                  <Card
-                    bordered={false}
-                    style={{
-                      borderRadius: 20,
-                      overflow: "hidden",
-                      border: `1px solid ${token.colorBorderSecondary}`,
-                      boxShadow: "0 4px 18px rgba(0,0,0,0.05)",
-                    }}
-                    bodyStyle={{
-                      padding: 0,
-                    }}
+          <>
+            <Table
+              storageKey="task-reassignment-table"
+              isLoading={tasksLoading}
+              loadingText="Loading assigned tasks..."
+              emptyMessage="No pending tasks found for this employee"
+              sortConfig={sortConfig}
+              onSort={setSortConfig}
+              defaultRows={10}
+              fixedHeight={true}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead
+                    pin="left"
+                    columnLabel="Select"
+                    className="w-[46px]"
                   >
-                    {/* HEADER */}
-                    <div
-                      style={{
-                        padding: "24px",
-                        background:
-                          "linear-gradient(135deg, #f8fafc 0%, #ffffff 100%)",
-                        borderBottom: `1px solid ${token.colorBorderSecondary}`,
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          gap: 20,
-                          flexWrap: "wrap",
-                        }}
+                    <Checkbox
+                      checked={isAllPageSelected}
+                      indeterminate={isSomePageSelected}
+                      onChange={(e) =>
+                        handleSelectAllCurrentPage(e.target.checked)
+                      }
+                    />
+                  </TableHead>
+                  <TableHead
+                    pin="left"
+                    columnLabel="Expand"
+                    className="w-[40px]"
+                  ></TableHead>
+                  <TableHead
+                    pin="left"
+                    sortKey="TaskId"
+                    columnLabel="Task Tracking ID"
+                  >
+                    Task Tracking ID
+                  </TableHead>
+                  <TableHead sortKey="title" columnLabel="Task Details">
+                    Task Details / Context
+                  </TableHead>
+                  <TableHead sortKey="taskType" columnLabel="Type">
+                    Type
+                  </TableHead>
+                  <TableHead sortKey="status" columnLabel="Status">
+                    Status
+                  </TableHead>
+                  <TableHead sortKey="dueDate" columnLabel="Target Due Date">
+                    Target Due Date
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+
+              <TableBody>
+                {paginatedTasks.map((record) => {
+                  const isSelected = selectedRowKeys.includes(record._id);
+                  const isExpanded = expandedRowKeys.includes(record._id);
+                  const currentStatus = statusConfig[record.status] || {
+                    color: "default",
+                    textColor: "#6b7280",
+                  };
+
+                  const createdDate = record?.createdAt
+                    ? new Date(record.createdAt).toLocaleString("en-IN")
+                    : "-";
+                  const startDate = record?.startDate
+                    ? new Date(record.startDate).toLocaleString("en-IN")
+                    : "-";
+                  const dueDate = record?.dueDate
+                    ? new Date(record.dueDate).toLocaleString("en-IN")
+                    : "-";
+                  const completedDate = record?.completedAt
+                    ? new Date(record.completedAt).toLocaleString("en-IN")
+                    : "-";
+                  const completedChecklist =
+                    record?.checklist?.filter((i) => i.isCompleted)?.length ||
+                    0;
+                  const totalChecklist = record?.checklist?.length || 0;
+
+                  return (
+                    <React.Fragment key={record._id}>
+                      <TableRow
+                        data-state={isSelected ? "selected" : undefined}
                       >
-                        <div style={{ flex: 1 }}>
-                          <Space wrap align="center">
-                            <Text
-                              strong
-                              style={{
-                                fontSize: 22,
-                                lineHeight: 1.3,
-                              }}
-                            >
-                              {record?.title}
-                            </Text>
+                        <TableCell>
+                          <Checkbox
+                            checked={isSelected}
+                            onChange={(e) =>
+                              handleSelectSingleRow(record, e.target.checked)
+                            }
+                          />
+                        </TableCell>
 
-                            <Tag color="blue">{record?.taskType}</Tag>
-
-                            <Tag
-                              color={
-                                record?.status === "Completed"
-                                  ? "success"
-                                  : record?.status === "Pending"
-                                    ? "warning"
-                                    : record?.status === "Overdue"
-                                      ? "error"
-                                      : "processing"
-                              }
-                            >
-                              {record?.status}
-                            </Tag>
-
-                            {record?.isReopen && (
-                              <Tag color="volcano">Reopened</Tag>
+                        <TableCell>
+                          <button
+                            type="button"
+                            onClick={() => toggleExpandRow(record._id)}
+                            className="p-1 rounded hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                            title={
+                              isExpanded ? "Collapse details" : "Expand details"
+                            }
+                          >
+                            {isExpanded ? (
+                              <DownOutlined style={{ fontSize: "11px" }} />
+                            ) : (
+                              <RightOutlined style={{ fontSize: "11px" }} />
                             )}
-                          </Space>
+                          </button>
+                        </TableCell>
 
-                          <Paragraph
-                            style={{
-                              marginTop: 14,
-                              marginBottom: 0,
-                              color: token.colorTextSecondary,
-                              fontSize: 13,
-                              lineHeight: "24px",
-                              maxWidth: "95%",
-                            }}
-                          >
-                            {record?.description || "No description available"}
-                          </Paragraph>
-                        </div>
+                        <TableCell className="font-mono font-semibold text-slate-700">
+                          {record.TaskId}
+                        </TableCell>
 
-                        <div>
-                          <div
-                            style={{
-                              background: "#fff",
-                              padding: "14px 18px",
-                              borderRadius: 14,
-                              border: `1px solid ${token.colorBorderSecondary}`,
-                              minWidth: 220,
-                            }}
-                          >
-                            <Text
-                              type="secondary"
-                              style={{
-                                fontSize: 11,
-                                display: "block",
-                                marginBottom: 6,
-                              }}
-                            >
-                              TASK TRACKING ID
-                            </Text>
-
-                            <Text
-                              strong
-                              copyable
-                              style={{
-                                fontFamily: "monospace",
-                                fontSize: 15,
-                              }}
-                            >
-                              {record?.TaskId}
-                            </Text>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* BODY */}
-                    <div style={{ padding: 24 }}>
-                      <Row gutter={[20, 20]}>
-                        <Col xs={24} lg={16}>
-                          <Space
-                            direction="vertical"
-                            size={20}
-                            style={{ width: "100%" }}
-                          >
-                            <Card
-                              size="small"
-                              title="Task Information"
-                              style={{ borderRadius: 16 }}
-                            >
-                              <Row gutter={[16, 16]}>
-                                <Col xs={24} md={12}>
-                                  <Statistic
-                                    title="Assigned To"
-                                    value={record?.assignedTo?.name || "-"}
-                                    valueStyle={{ fontSize: 15 }}
-                                  />
-                                  <Text
-                                    type="secondary"
-                                    style={{ fontSize: 12 }}
-                                  >
-                                    {record?.assignedTo?.email}
-                                  </Text>
-                                </Col>
-
-                                <Col xs={24} md={12}>
-                                  <Statistic
-                                    title="Assigned By"
-                                    value={record?.assignedBy?.name || "-"}
-                                    valueStyle={{ fontSize: 15 }}
-                                  />
-                                  <Text
-                                    type="secondary"
-                                    style={{ fontSize: 12 }}
-                                  >
-                                    {record?.assignedBy?.email}
-                                  </Text>
-                                </Col>
-
-                                <Col xs={12} md={8}>
-                                  <Statistic
-                                    title="Department"
-                                    value={
-                                      record?.departmentOfAssignToUser?.name ||
-                                      "-"
-                                    }
-                                    valueStyle={{ fontSize: 15 }}
-                                  />
-                                </Col>
-
-                                <Col xs={12} md={8}>
-                                  <Statistic
-                                    title="Duration"
-                                    value={record?.taskEndDays || 0}
-                                    suffix="Days"
-                                    valueStyle={{ fontSize: 15 }}
-                                  />
-                                </Col>
-
-                                <Col xs={12} md={8}>
-                                  <Statistic
-                                    title="Checklist"
-                                    value={`${completedChecklist}/${totalChecklist}`}
-                                    valueStyle={{ fontSize: 15 }}
-                                  />
-                                </Col>
-                              </Row>
-                            </Card>
-
-                            <Card
-                              size="small"
-                              title="Task Checklist"
-                              extra={
-                                <Tag color="processing">
-                                  {completedChecklist}/{totalChecklist}{" "}
-                                  Completed
-                                </Tag>
-                              }
-                              style={{ borderRadius: 16 }}
-                            >
-                              <Progress
-                                percent={
-                                  totalChecklist > 0
-                                    ? Math.round(
-                                        (completedChecklist / totalChecklist) *
-                                          100,
-                                      )
-                                    : 0
-                                }
-                                strokeWidth={8}
-                              />
-
-                              <List
-                                style={{ marginTop: 18 }}
-                                dataSource={record?.checklist || []}
-                                locale={{
-                                  emptyText: "No checklist items",
-                                }}
-                                renderItem={(item, index) => (
-                                  <List.Item
+                        <TableCell>
+                          <div className="max-w-[440px]">
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-[13px] text-slate-900 truncate">
+                                {record.title}
+                              </span>
+                              {record.isReopen && (
+                                <Tooltip
+                                  title={`Reason: ${record.reopenedReason}`}
+                                >
+                                  <Tag
+                                    color="volcano"
                                     style={{
-                                      padding: "10px 0",
-                                      borderBottom:
-                                        index !== totalChecklist - 1
-                                          ? `1px solid ${token.colorBorderSecondary}`
-                                          : "none",
+                                      border: "none",
+                                      borderRadius: "2px",
+                                      fontWeight: 500,
+                                      fontSize: "11px",
+                                      margin: 0,
                                     }}
                                   >
-                                    <Checkbox
-                                      checked={item?.isCompleted}
-                                      disabled
-                                    >
-                                      <span
-                                        style={{
-                                          fontSize: 13,
-                                          textDecoration: item?.isCompleted
-                                            ? "line-through"
-                                            : "none",
-                                          color: item?.isCompleted
-                                            ? token.colorTextDisabled
-                                            : token.colorText,
-                                        }}
-                                      >
-                                        {item?.text}
-                                      </span>
-                                    </Checkbox>
-                                  </List.Item>
-                                )}
-                              />
-                            </Card>
-
-                            {record?.isReopen && record?.reopenedReason && (
-                              <Alert
-                                type="warning"
-                                showIcon
-                                message="Task Reopened"
-                                description={record?.reopenedReason}
-                                style={{ borderRadius: 14 }}
-                              />
+                                    Reopened
+                                  </Tag>
+                                </Tooltip>
+                              )}
+                            </div>
+                            {record.description && (
+                              <p className="text-[11px] text-slate-500 truncate mt-0.5 mb-0">
+                                {record.description}
+                              </p>
                             )}
-                          </Space>
-                        </Col>
+                          </div>
+                        </TableCell>
 
-                        <Col xs={24} lg={8}>
-                          <Card
-                            size="small"
-                            title="Timeline & Activity"
-                            style={{ borderRadius: 16, height: "100%" }}
+                        <TableCell>
+                          <span className="font-semibold text-[13px] text-slate-800">
+                            {record.taskType === "FmsInstanceTask"
+                              ? "FMS"
+                              : formatLabel(record.taskType)}
+                          </span>
+                        </TableCell>
+
+                        <TableCell>
+                          <Badge
+                            status={currentStatus.color}
+                            text={
+                              <span
+                                style={{
+                                  fontSize: "12px",
+                                  fontWeight: 600,
+                                  color: currentStatus.textColor,
+                                }}
+                              >
+                                {record.status || "-"}
+                              </span>
+                            }
+                          />
+                        </TableCell>
+
+                        <TableCell>
+                          {!record.dueDate ? (
+                            <span className="text-slate-400">—</span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 text-slate-600 text-xs">
+                              <CalendarOutlined style={{ fontSize: "12px" }} />
+                              {new Date(record.dueDate).toLocaleDateString(
+                                "en-US",
+                                {
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                },
+                              )}
+                            </span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+
+                      {isExpanded && (
+                        <tr>
+                          <td
+                            colSpan={7}
+                            className="p-4 bg-slate-50/90 border-b border-slate-200 whitespace-normal"
                           >
-                            <Space
-                              direction="vertical"
-                              size={16}
-                              style={{ width: "100%" }}
+                            <Card
+                              bordered={false}
+                              style={{
+                                borderRadius: 16,
+                                overflow: "hidden",
+                                border: `1px solid ${token.colorBorderSecondary}`,
+                                boxShadow: "0 4px 18px rgba(0,0,0,0.05)",
+                              }}
+                              bodyStyle={{ padding: 0 }}
                             >
-                              {[
-                                {
-                                  label: "Start Date",
-                                  value: startDate,
-                                },
-                                {
-                                  label: "Due Date",
-                                  value: dueDate,
-                                  color: "#d46b08",
-                                  bg: "#fff7e6",
-                                },
-                                {
-                                  label: "Created At",
-                                  value: createdDate,
-                                },
-                                ...(record?.completedAt
-                                  ? [
-                                      {
-                                        label: "Completed At",
-                                        value: completedDate,
-                                        color: "#389e0d",
-                                        bg: "#f6ffed",
-                                      },
-                                    ]
-                                  : []),
-                              ].map((item, index) => (
+                              {/* HEADER */}
+                              <div
+                                style={{
+                                  padding: "20px 24px",
+                                  background:
+                                    "linear-gradient(135deg, #f8fafc 0%, #ffffff 100%)",
+                                  borderBottom: `1px solid ${token.colorBorderSecondary}`,
+                                }}
+                              >
                                 <div
-                                  key={index}
                                   style={{
-                                    padding: 16,
-                                    borderRadius: 14,
-                                    background: item.bg || "#fafafa",
-                                    border: `1px solid ${token.colorBorderSecondary}`,
+                                    display: "flex",
+                                    justifyContent: "space-between",
+                                    gap: 20,
+                                    flexWrap: "wrap",
                                   }}
                                 >
-                                  <Text
-                                    type="secondary"
-                                    style={{
-                                      fontSize: 11,
-                                      display: "block",
-                                      marginBottom: 6,
-                                    }}
-                                  >
-                                    {item.label}
-                                  </Text>
+                                  <div style={{ flex: 1 }}>
+                                    <Space wrap align="center">
+                                      <Text
+                                        strong
+                                        style={{
+                                          fontSize: 18,
+                                          lineHeight: 1.3,
+                                        }}
+                                      >
+                                        {record?.title}
+                                      </Text>
 
-                                  <Text
-                                    strong
-                                    style={{
-                                      fontSize: 13,
-                                      color: item.color || token.colorText,
-                                      lineHeight: "22px",
-                                    }}
-                                  >
-                                    {item.value}
-                                  </Text>
+                                      <Tag color="blue">{record?.taskType}</Tag>
+
+                                      <Tag
+                                        color={
+                                          record?.status === "Completed"
+                                            ? "success"
+                                            : record?.status === "Pending"
+                                              ? "warning"
+                                              : record?.status === "Overdue"
+                                                ? "error"
+                                                : "processing"
+                                        }
+                                      >
+                                        {record?.status}
+                                      </Tag>
+
+                                      {record?.isReopen && (
+                                        <Tag color="volcano">Reopened</Tag>
+                                      )}
+                                    </Space>
+
+                                    <Paragraph
+                                      style={{
+                                        marginTop: 10,
+                                        marginBottom: 0,
+                                        color: token.colorTextSecondary,
+                                        fontSize: 13,
+                                        lineHeight: "22px",
+                                        maxWidth: "95%",
+                                      }}
+                                    >
+                                      {record?.description ||
+                                        "No description available"}
+                                    </Paragraph>
+                                  </div>
+
+                                  <div>
+                                    <div
+                                      style={{
+                                        background: "#fff",
+                                        padding: "12px 16px",
+                                        borderRadius: 12,
+                                        border: `1px solid ${token.colorBorderSecondary}`,
+                                        minWidth: 200,
+                                      }}
+                                    >
+                                      <Text
+                                        type="secondary"
+                                        style={{
+                                          fontSize: 11,
+                                          display: "block",
+                                          marginBottom: 4,
+                                        }}
+                                      >
+                                        TASK TRACKING ID
+                                      </Text>
+
+                                      <Text
+                                        strong
+                                        copyable
+                                        style={{
+                                          fontFamily: "monospace",
+                                          fontSize: 14,
+                                        }}
+                                      >
+                                        {record?.TaskId}
+                                      </Text>
+                                    </div>
+                                  </div>
                                 </div>
-                              ))}
-                            </Space>
-                          </Card>
-                        </Col>
-                      </Row>
-                    </div>
-                  </Card>
-                );
-              },
-              rowExpandable: () => true,
-            }}
-          />
+                              </div>
+
+                              {/* BODY */}
+                              <div style={{ padding: 20 }}>
+                                <Row gutter={[20, 20]}>
+                                  <Col xs={24} lg={16}>
+                                    <Space
+                                      direction="vertical"
+                                      size={16}
+                                      style={{ width: "100%" }}
+                                    >
+                                      <Card
+                                        size="small"
+                                        title="Task Information"
+                                        style={{ borderRadius: 14 }}
+                                      >
+                                        <Row gutter={[16, 16]}>
+                                          <Col xs={24} md={12}>
+                                            <Statistic
+                                              title="Assigned To"
+                                              value={
+                                                record?.assignedTo?.name || "-"
+                                              }
+                                              valueStyle={{ fontSize: 14 }}
+                                            />
+                                            <Text
+                                              type="secondary"
+                                              style={{ fontSize: 12 }}
+                                            >
+                                              {record?.assignedTo?.email}
+                                            </Text>
+                                          </Col>
+
+                                          <Col xs={24} md={12}>
+                                            <Statistic
+                                              title="Assigned By"
+                                              value={
+                                                record?.assignedBy?.name || "-"
+                                              }
+                                              valueStyle={{ fontSize: 14 }}
+                                            />
+                                            <Text
+                                              type="secondary"
+                                              style={{ fontSize: 12 }}
+                                            >
+                                              {record?.assignedBy?.email}
+                                            </Text>
+                                          </Col>
+
+                                          <Col xs={12} md={8}>
+                                            <Statistic
+                                              title="Department"
+                                              value={
+                                                record?.departmentOfAssignToUser
+                                                  ?.name || "-"
+                                              }
+                                              valueStyle={{ fontSize: 14 }}
+                                            />
+                                          </Col>
+
+                                          <Col xs={12} md={8}>
+                                            <Statistic
+                                              title="Duration"
+                                              value={record?.taskEndDays || 0}
+                                              suffix="Days"
+                                              valueStyle={{ fontSize: 14 }}
+                                            />
+                                          </Col>
+
+                                          <Col xs={12} md={8}>
+                                            <Statistic
+                                              title="Checklist"
+                                              value={`${completedChecklist}/${totalChecklist}`}
+                                              valueStyle={{ fontSize: 14 }}
+                                            />
+                                          </Col>
+                                        </Row>
+                                      </Card>
+
+                                      <Card
+                                        size="small"
+                                        title="Task Checklist"
+                                        extra={
+                                          <Tag color="processing">
+                                            {completedChecklist}/
+                                            {totalChecklist} Completed
+                                          </Tag>
+                                        }
+                                        style={{ borderRadius: 14 }}
+                                      >
+                                        <Progress
+                                          percent={
+                                            totalChecklist > 0
+                                              ? Math.round(
+                                                  (completedChecklist /
+                                                    totalChecklist) *
+                                                    100,
+                                                )
+                                              : 0
+                                          }
+                                          strokeWidth={8}
+                                        />
+
+                                        <List
+                                          style={{ marginTop: 14 }}
+                                          dataSource={record?.checklist || []}
+                                          locale={{
+                                            emptyText: "No checklist items",
+                                          }}
+                                          renderItem={(item, index) => (
+                                            <List.Item
+                                              style={{
+                                                padding: "8px 0",
+                                                borderBottom:
+                                                  index !== totalChecklist - 1
+                                                    ? `1px solid ${token.colorBorderSecondary}`
+                                                    : "none",
+                                              }}
+                                            >
+                                              <Checkbox
+                                                checked={item?.isCompleted}
+                                                disabled
+                                              >
+                                                <span
+                                                  style={{
+                                                    fontSize: 13,
+                                                    textDecoration:
+                                                      item?.isCompleted
+                                                        ? "line-through"
+                                                        : "none",
+                                                    color: item?.isCompleted
+                                                      ? token.colorTextDisabled
+                                                      : token.colorText,
+                                                  }}
+                                                >
+                                                  {item?.text}
+                                                </span>
+                                              </Checkbox>
+                                            </List.Item>
+                                          )}
+                                        />
+                                      </Card>
+
+                                      {record?.isReopen &&
+                                        record?.reopenedReason && (
+                                          <Alert
+                                            type="warning"
+                                            showIcon
+                                            message="Task Reopened"
+                                            description={record?.reopenedReason}
+                                            style={{ borderRadius: 12 }}
+                                          />
+                                        )}
+                                    </Space>
+                                  </Col>
+
+                                  <Col xs={24} lg={8}>
+                                    <Card
+                                      size="small"
+                                      title="Timeline & Activity"
+                                      style={{
+                                        borderRadius: 14,
+                                        height: "100%",
+                                      }}
+                                    >
+                                      <Space
+                                        direction="vertical"
+                                        size={12}
+                                        style={{ width: "100%" }}
+                                      >
+                                        {[
+                                          {
+                                            label: "Start Date",
+                                            value: startDate,
+                                          },
+                                          {
+                                            label: "Due Date",
+                                            value: dueDate,
+                                            color: "#d46b08",
+                                            bg: "#fff7e6",
+                                          },
+                                          {
+                                            label: "Created At",
+                                            value: createdDate,
+                                          },
+                                          ...(record?.completedAt
+                                            ? [
+                                                {
+                                                  label: "Completed At",
+                                                  value: completedDate,
+                                                  color: "#389e0d",
+                                                  bg: "#f6ffed",
+                                                },
+                                              ]
+                                            : []),
+                                        ].map((item, index) => (
+                                          <div
+                                            key={index}
+                                            style={{
+                                              padding: 12,
+                                              borderRadius: 12,
+                                              background: item.bg || "#fafafa",
+                                              border: `1px solid ${token.colorBorderSecondary}`,
+                                            }}
+                                          >
+                                            <Text
+                                              type="secondary"
+                                              style={{
+                                                fontSize: 11,
+                                                display: "block",
+                                                marginBottom: 4,
+                                              }}
+                                            >
+                                              {item.label}
+                                            </Text>
+
+                                            <Text
+                                              strong
+                                              style={{
+                                                fontSize: 13,
+                                                color:
+                                                  item.color || token.colorText,
+                                              }}
+                                            >
+                                              {item.value}
+                                            </Text>
+                                          </div>
+                                        ))}
+                                      </Space>
+                                    </Card>
+                                  </Col>
+                                </Row>
+                              </div>
+                            </Card>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </TableBody>
+            </Table>
+
+            {finalTasks.length > pageSize && (
+              <div className="mt-4 flex justify-end">
+                <Pagination
+                  current={currentPage}
+                  pageSize={pageSize}
+                  total={finalTasks.length}
+                  onChange={(page, size) => {
+                    setCurrentPage(page);
+                    setPageSize(size);
+                  }}
+                  showSizeChanger={false}
+                />
+              </div>
+            )}
+          </>
         ) : (
-          <div style={{ padding: "80px 0", textAlign: "center" }}>
-            <InboxOutlined
-              style={{
-                fontSize: "40px",
-                color: token.colorTextDisabled,
-                marginBottom: "12px",
-              }}
-            />
-            <Title
-              level={5}
-              style={{
-                margin: 0,
-                fontWeight: 600,
-                color: token.colorTextDescription,
-              }}
-            >
-              No Active Task Data Available
-            </Title>
-            <Text
-              type="secondary"
-              style={{ fontSize: "13px", marginTop: "4px", display: "block" }}
-            >
-              Use the employee selector above to retrieve assigned workloads and
-              begin task transfer management.
-            </Text>
-          </div>
+          <Card
+            bordered={false}
+            style={{
+              boxShadow:
+                "0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03)",
+              borderRadius: "8px",
+              background: "#fff",
+              border: "1px solid #f0f0f0",
+            }}
+          >
+            <div style={{ padding: "80px 0", textAlign: "center" }}>
+              <InboxOutlined
+                style={{
+                  fontSize: "40px",
+                  color: token.colorTextDisabled,
+                  marginBottom: "12px",
+                }}
+              />
+              <Title
+                level={5}
+                style={{
+                  margin: 0,
+                  fontWeight: 600,
+                  color: token.colorTextDescription,
+                }}
+              >
+                No Active Task Data Available
+              </Title>
+              <Text
+                type="secondary"
+                style={{
+                  fontSize: "13px",
+                  marginTop: "4px",
+                  display: "block",
+                }}
+              >
+                Use the employee selector above to retrieve assigned workloads
+                and begin task transfer management.
+              </Text>
+            </div>
+          </Card>
         )}
-      </Card>
+      </div>
     </div>
   );
 }

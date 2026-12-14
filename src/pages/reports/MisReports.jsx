@@ -376,7 +376,7 @@ const MisReports = () => {
         {/* TOP PERFORMERS */}
 
         <Card className="p-5 shadow-sm border">
-          <div className="flex items-center gap-2 mb-5">
+          <div className="flex items-center gap-2 ">
             <div className="p-2 bg-yellow-100 rounded-lg">
               <Crown className="w-5 h-5 text-yellow-700" />
             </div>
@@ -417,7 +417,7 @@ const MisReports = () => {
         {/* LOW PERFORMERS */}
 
         <Card className="p-5 shadow-sm border">
-          <div className="flex items-center gap-2 mb-5">
+          <div className="flex items-center gap-2">
             <div className="p-2 bg-red-100 rounded-lg">
               <AlertTriangle className="w-5 h-5 text-red-700" />
             </div>
@@ -459,7 +459,7 @@ const MisReports = () => {
       {/* CHART */}
 
       <Card className="p-5 shadow-sm border mb-6">
-        <div className="flex items-center gap-2 mb-5">
+        <div className="flex items-center gap-2">
           <div className="p-2 bg-indigo-100 rounded-lg">
             <TrendingUp className="w-5 h-5 text-indigo-700" />
           </div>
@@ -506,7 +506,7 @@ const MisReports = () => {
       {/* USER TABLE */}
 
       <Card className="shadow-sm border overflow-hidden">
-        <div className="p-5 border-b flex items-center justify-between">
+        <div className="px-5 py-4 border-b flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold">User Performance Report</h2>
 
@@ -516,45 +516,94 @@ const MisReports = () => {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <Table storageKey="mis-report-table">
-            <TableHeader className="bg-gray-50">
+        <div className="p-4">
+          <Table
+            storageKey="mis-report-table"
+            emptyMessage="No report data found"
+            defaultRows={10}
+            fixedHeight={true}
+          >
+            <TableHeader>
               <TableRow>
-                <TableHead className="min-w-[60px]">Sr. No.</TableHead>
+                <TableHead
+                  pin="left"
+                  columnLabel="Sr. No."
+                  className="min-w-[60px]"
+                >
+                  Sr. No.
+                </TableHead>
 
-                <TableHead className="min-w-[220px]">Doer</TableHead>
+                <TableHead
+                  pin="left"
+                  columnLabel="Doer"
+                  className="min-w-[220px]"
+                >
+                  Doer
+                </TableHead>
 
-                <TableHead className="min-w-[120px]">Role</TableHead>
+                <TableHead columnLabel="Role" className="min-w-[120px]">
+                  Role
+                </TableHead>
 
-                <TableHead className="min-w-[180px]">Departments</TableHead>
+                <TableHead columnLabel="Departments" className="min-w-[180px]">
+                  Departments
+                </TableHead>
 
-                <TableHead className="text-center">Total</TableHead>
+                <TableHead columnLabel="Total" className="text-center">
+                  Total
+                </TableHead>
 
-                <TableHead className="text-center">Completed</TableHead>
+                <TableHead columnLabel="Completed" className="text-center">
+                  Completed
+                </TableHead>
 
-                <TableHead className="text-center">On Time</TableHead>
+                <TableHead columnLabel="On Time" className="text-center">
+                  On Time
+                </TableHead>
 
-                <TableHead className="text-center">Delayed</TableHead>
+                <TableHead columnLabel="Delayed" className="text-center">
+                  Delayed
+                </TableHead>
 
-                <TableHead className="text-center">Pending</TableHead>
+                <TableHead columnLabel="Pending" className="text-center">
+                  Pending
+                </TableHead>
 
-                <TableHead className="text-center">Upcoming</TableHead>
+                <TableHead columnLabel="Upcoming" className="text-center">
+                  Upcoming
+                </TableHead>
 
-                <TableHead className="text-center">Overdue</TableHead>
+                <TableHead columnLabel="Overdue" className="text-center">
+                  Overdue
+                </TableHead>
 
-                <TableHead className="text-center">
+                <TableHead
+                  columnLabel="Overall Completion %"
+                  className="text-center"
+                >
                   Overall Completion %
                 </TableHead>
 
-                <TableHead className="text-center">On Time %</TableHead>
+                <TableHead columnLabel="On Time %" className="text-center">
+                  On Time %
+                </TableHead>
 
-                <TableHead className="text-center">Not On Time %</TableHead>
-                <TableHead className="text-center">Action</TableHead>
+                <TableHead columnLabel="Not On Time %" className="text-center">
+                  Not On Time %
+                </TableHead>
+
+                <TableHead
+                  pin="right"
+                  columnLabel="Actions"
+                  className="text-center"
+                >
+                  Actions
+                </TableHead>
               </TableRow>
             </TableHeader>
 
             <TableBody>
-              {taskDetails?.length > 0 ? (
+              {Array.isArray(taskDetails) &&
                 taskDetails.map((item, index) => {
                   const completionRate = item.completionRate || 0;
 
@@ -564,10 +613,7 @@ const MisReports = () => {
                   const delayedRate = item.delayedCompletionRate || 0;
 
                   return (
-                    <TableRow
-                      key={index}
-                      className="hover:bg-gray-50 transition-colors"
-                    >
+                    <TableRow key={item.userId || index}>
                       {/* SR */}
                       <TableCell className="font-medium">{index + 1}</TableCell>
 
@@ -649,34 +695,29 @@ const MisReports = () => {
 
                       {/* COMPLETION RATE */}
                       <TableCell className="text-center">
-                        <span
-                          className={`px-2 py-1 rounded-md text-xs font-bold `}
-                        >
+                        <span className="px-2 py-1 rounded-md text-xs font-bold">
                           {completionRate}
                         </span>
                       </TableCell>
 
                       {/* ON TIME RATE */}
                       <TableCell className="text-center">
-                        <span
-                          className={`px-2 py-1 rounded-md text-xs font-bold `}
-                        >
+                        <span className="px-2 py-1 rounded-md text-xs font-bold">
                           {onTimeRate}
                         </span>
                       </TableCell>
 
                       {/* DELAYED RATE */}
                       <TableCell className="text-center">
-                        <span
-                          className={`px-2 py-1 rounded-md text-xs font-bold `}
-                        >
+                        <span className="px-2 py-1 rounded-md text-xs font-bold">
                           {delayedRate}
                         </span>
                       </TableCell>
+
+                      {/* ACTION */}
                       <TableCell className="text-center">
-                        <EyeFilled
-                          height={35}
-                          width={35}
+                        <button
+                          type="button"
                           onClick={() =>
                             navigate(`/user/${item.userId}`, {
                               state: {
@@ -684,21 +725,15 @@ const MisReports = () => {
                               },
                             })
                           }
-                        />
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-colors cursor-pointer"
+                          title="View User Report"
+                        >
+                          <EyeFilled />
+                        </button>
                       </TableCell>
                     </TableRow>
                   );
-                })
-              ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={14}
-                    className="text-center py-14 text-gray-500"
-                  >
-                    No report data found
-                  </TableCell>
-                </TableRow>
-              )}
+                })}
             </TableBody>
           </Table>
         </div>

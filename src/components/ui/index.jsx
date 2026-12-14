@@ -221,13 +221,28 @@ export const SelectValue = ({
 
   return <span>{displayValue}</span>;
 };
-export const SelectContent = ({ className, children }) => {
+export const SelectContent = ({
+  className,
+  children,
+  side = "bottom",
+  sideOffset = 6,
+}) => {
   const { open } = useContext(SelectContext);
   if (!open) return null;
+
+  const positionClass = side === "top" ? "bottom-full" : "top-full";
+
+  const offsetStyle =
+    side === "top"
+      ? { marginBottom: `${sideOffset}px` }
+      : { marginTop: `${sideOffset}px` };
+
   return (
     <div
+      style={offsetStyle}
       className={cn(
-        "absolute z-[60] min-w-[8rem] rounded-md border bg-popover text-popover-foreground shadow-md animate-in fade-in-80 bg-white w-full max-h-60 overflow-y-auto",
+        "absolute left-0 z-[60] min-w-[8rem] rounded-md border bg-popover text-popover-foreground shadow-md animate-in fade-in-80 bg-white w-full max-h-60 overflow-y-auto",
+        positionClass,
         className,
       )}
     >
@@ -510,7 +525,14 @@ export const Pagination = ({
           <SelectTrigger className="w-[72px] h-8 bg-white">
             <SelectValue placeholder={itemsPerPage} />
           </SelectTrigger>
-          <SelectContent position="popper" side="top" sideOffset={4}>
+          <SelectContent
+            position="popper"
+            side="top"
+            align="start"
+            sideOffset={6}
+            avoidCollisions={false}
+            className="z-50 min-w-[72px]"
+          >
             <SelectItem value="5">5</SelectItem>
             <SelectItem value="10">10</SelectItem>
             <SelectItem value="20">20</SelectItem>

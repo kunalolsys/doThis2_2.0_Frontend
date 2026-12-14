@@ -772,69 +772,85 @@ export default function UnifiedReport() {
               User Performance Summary Matrix ({filteredUserSummary.length})
             </span>
             <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-              <Table storageKey="user-performance-matrix">
-                <TableHeader className="bg-gray-50">
+              <Table
+                storageKey="user-performance-matrix"
+                isLoading={loading}
+                loadingText="Loading user performance..."
+                emptyMessage="No user performance summary found."
+                defaultRows={10}
+                fixedHeight={true}
+              >
+                <TableHeader>
                   <TableRow>
-                    <TableHead className="text-xs font-bold">
+                    <TableHead
+                      pin="left"
+                      columnLabel="Member Name"
+                      className="min-w-[200px]"
+                    >
                       MEMBER NAME
                     </TableHead>
-                    <TableHead className="text-xs font-bold text-center">
+                    <TableHead
+                      columnLabel="Total Assigned"
+                      className="text-center"
+                    >
                       TOTAL ASSIGNED
                     </TableHead>
-                    <TableHead className="text-xs font-bold text-center">
+                    <TableHead columnLabel="Completed" className="text-center">
                       COMPLETED
                     </TableHead>
-                    <TableHead className="text-xs font-bold text-center">
+                    <TableHead
+                      columnLabel="Completion %"
+                      className="text-center"
+                    >
                       COMPLETION %
                     </TableHead>
-                    <TableHead className="text-xs font-bold text-center">
+                    <TableHead columnLabel="On Time" className="text-center">
                       ON TIME
                     </TableHead>
-                    <TableHead className="text-xs font-bold text-center">
+                    <TableHead columnLabel="Late" className="text-center">
                       LATE
                     </TableHead>
-                    <TableHead className="text-xs font-bold text-center">
+                    <TableHead columnLabel="On Time %" className="text-center">
                       ON TIME %
                     </TableHead>
-                    <TableHead className="text-xs font-bold text-center">
+                    <TableHead columnLabel="Overdue" className="text-center">
                       OVERDUE
                     </TableHead>
-                    <TableHead className="text-xs font-bold text-center">
+                    <TableHead columnLabel="Pending" className="text-center">
                       PENDING
                     </TableHead>
-                    {/* <TableHead className="text-xs font-bold text-center">
-                      UPCOMING
-                    </TableHead> */}
-                    <TableHead className="text-xs font-bold text-center">
+                    <TableHead
+                      columnLabel="Not Completed"
+                      className="text-center"
+                    >
                       NOT COMPLETED
                     </TableHead>
-                    <TableHead className="text-xs font-bold text-center">
+                    <TableHead
+                      columnLabel="Not Completed %"
+                      className="text-center"
+                    >
                       NOT COMPLETED %
                     </TableHead>
-                    <TableHead className="text-xs font-bold text-center w-28">
-                      ACTION
+                    <TableHead
+                      pin="right"
+                      columnLabel="Actions"
+                      className="text-center w-28"
+                    >
+                      ACTIONS
                     </TableHead>
                   </TableRow>
                 </TableHeader>
+
                 <TableBody>
-                  {loading ? (
-                    <TableRow>
-                      <TableCell colSpan={13} className="p-8 text-center">
-                        <Spin />
-                      </TableCell>
-                    </TableRow>
-                  ) : filteredUserSummary.length > 0 ? (
+                  {Array.isArray(filteredUserSummary) &&
                     filteredUserSummary.map((u) => {
                       const compRate = u.completionRate ?? 0;
                       const onTimeRate = u.onTimeRate ?? 0;
                       const notCompletedRate = u.notCompletedRate ?? 0;
 
                       return (
-                        <TableRow
-                          key={u.userId}
-                          className="hover:bg-gray-50 text-xs"
-                        >
-                          <TableCell className="p-3 font-semibold text-gray-900">
+                        <TableRow key={u.userId} className="text-xs">
+                          <TableCell className="font-semibold text-gray-900">
                             {u.userName}{" "}
                             <span className="text-[10px] text-gray-400 font-mono">
                               ({u.employeeCode})
@@ -847,7 +863,7 @@ export default function UnifiedReport() {
                             {u.completed || 0}
                           </TableCell>
 
-                          {/* Completion Rate Column (Plain Style - Badge/Colors removed) */}
+                          {/* Completion Rate Column */}
                           <TableCell className="text-center font-mono font-medium text-gray-800">
                             {compRate}%
                           </TableCell>
@@ -859,24 +875,25 @@ export default function UnifiedReport() {
                           <TableCell className="text-center font-bold text-amber-600">
                             {u.late || 0}
                           </TableCell>
-                          {/* On Time Rate Column (Plain Style - Colors removed) */}
+
+                          {/* On Time Rate Column */}
                           <TableCell className="text-center font-mono font-medium text-gray-800">
                             {onTimeRate}%
                           </TableCell>
+
                           <TableCell className="text-center font-bold text-red-600">
                             {u.overdue || 0}
                           </TableCell>
+
                           <TableCell className="text-center font-bold text-yellow-700">
                             {u.pending || 0}
                           </TableCell>
-                          {/* <TableCell className="text-center font-bold text-cyan-700">
-                            {u.upcoming || 0}
-                          </TableCell> */}
+
                           <TableCell className="text-center font-bold text-gray-600">
                             {u.notCompleted || 0}
                           </TableCell>
 
-                          {/* Not Completed Rate Column (Highlight Red Color) */}
+                          {/* Not Completed Rate Column */}
                           <TableCell className="text-center font-mono font-bold">
                             <Badge
                               variant="default"
@@ -887,28 +904,19 @@ export default function UnifiedReport() {
                           </TableCell>
 
                           {/* Action Button */}
-                          <TableCell className="text-center p-2">
-                            <Button
-                              size="sm"
+                          <TableCell className="text-center">
+                            <button
+                              type="button"
                               onClick={() => handleViewUserTasks(u)}
-                              className="h-8 bg-green-600 hover:bg-green-700 text-white font-semibold text-xs px-2.5 rounded-md flex items-center gap-1 mx-auto cursor-pointer"
+                              title="View User Tasks"
+                              className="h-7 w-7 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 inline-flex items-center justify-center transition-all cursor-pointer mx-auto"
                             >
-                              <Eye size={13} />
-                            </Button>
+                              <Eye size={14} strokeWidth={2.2} />
+                            </button>
                           </TableCell>
                         </TableRow>
                       );
-                    })
-                  ) : (
-                    <TableRow>
-                      <TableCell
-                        colSpan={13}
-                        className="p-8 text-center text-gray-500"
-                      >
-                        No user performance summary found.
-                      </TableCell>
-                    </TableRow>
-                  )}
+                    })}
                 </TableBody>
               </Table>
             </div>

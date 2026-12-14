@@ -457,45 +457,66 @@ export default function UserTaskDetails() {
 
           {/* User Specific Tasks Table */}
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-            <Table storageKey="user-task-details-table">
-              <TableHeader className="bg-gray-50">
+            <Table
+              storageKey="user-task-details-table"
+              isLoading={loading}
+              loadingText="Loading task records..."
+              emptyMessage="No task records found matching the specified filters."
+              defaultRows={10}
+              fixedHeight={true}
+            >
+              <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs font-bold w-12">#</TableHead>
-                  <TableHead className="text-xs font-bold min-w-[90px]">
+                  <TableHead pin="left" columnLabel="#" className="w-12">
+                    #
+                  </TableHead>
+                  <TableHead
+                    pin="left"
+                    columnLabel="Type"
+                    className="min-w-[90px]"
+                  >
                     TYPE
                   </TableHead>
-                  <TableHead className="text-xs font-bold min-w-[200px]">
+                  <TableHead
+                    pin="left"
+                    columnLabel="Task / Instance"
+                    className="min-w-[200px]"
+                  >
                     TASK / INSTANCE
                   </TableHead>
-                  <TableHead className="text-xs font-bold min-w-[120px]">
+                  <TableHead columnLabel="Frequency" className="min-w-[120px]">
                     FREQUENCY
                   </TableHead>
-                  <TableHead className="text-xs font-bold min-w-[120px]">
+                  <TableHead columnLabel="Start Date" className="min-w-[120px]">
                     START DATE
                   </TableHead>
-                  <TableHead className="text-xs font-bold min-w-[120px]">
+                  <TableHead columnLabel="Due Date" className="min-w-[120px]">
                     DUE DATE
                   </TableHead>
-                  <TableHead className="text-xs font-bold min-w-[130px]">
+                  <TableHead
+                    columnLabel="Completed At"
+                    className="min-w-[130px]"
+                  >
                     COMPLETED AT
                   </TableHead>
-                  <TableHead className="text-xs font-bold text-center min-w-[100px]">
+                  <TableHead
+                    columnLabel="Delay Days"
+                    className="text-center min-w-[100px]"
+                  >
                     DELAY DAYS
                   </TableHead>
-                  <TableHead className="text-xs font-bold text-center min-w-[110px]">
+                  <TableHead
+                    pin="right"
+                    columnLabel="Execution Status"
+                    className="text-center min-w-[110px]"
+                  >
                     EXECUTION STATUS
                   </TableHead>
                 </TableRow>
               </TableHeader>
 
               <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={9} className="p-8 text-center">
-                      <Spin />
-                    </TableCell>
-                  </TableRow>
-                ) : filteredTasks.length > 0 ? (
+                {Array.isArray(filteredTasks) &&
                   filteredTasks.map((t, idx) => {
                     const delayDays = calculateDelayDays(t);
                     const statusLabel =
@@ -505,16 +526,13 @@ export default function UserTaskDetails() {
                       "Pending";
 
                     return (
-                      <TableRow
-                        key={t._id}
-                        className="hover:bg-gray-50 text-xs"
-                      >
-                        <TableCell className="p-3 text-gray-400 font-mono">
+                      <TableRow key={t._id || idx} className="text-xs">
+                        <TableCell className="text-gray-400 font-mono">
                           {(page - 1) * limit + idx + 1}
                         </TableCell>
 
                         {/* Task Type Badge */}
-                        <TableCell className="p-3">
+                        <TableCell>
                           <Badge
                             variant="outline"
                             className={
@@ -528,8 +546,11 @@ export default function UserTaskDetails() {
                         </TableCell>
 
                         {/* Task Title & Instance */}
-                        <TableCell className="p-3">
-                          <span className="font-bold text-gray-900 block truncate max-w-[200px]">
+                        <TableCell>
+                          <span
+                            className="font-bold text-gray-900 block truncate max-w-[200px]"
+                            title={t.title}
+                          >
                             {t.title}
                           </span>
                           {t.instanceName && t.instanceName !== "N/A" && (
@@ -540,7 +561,7 @@ export default function UserTaskDetails() {
                         </TableCell>
 
                         {/* Frequency Badge */}
-                        <TableCell className="p-3">
+                        <TableCell>
                           <Badge
                             variant="secondary"
                             className="text-[10px] bg-slate-100 text-slate-700 font-semibold border border-slate-200"
@@ -550,18 +571,18 @@ export default function UserTaskDetails() {
                         </TableCell>
 
                         {/* Dates */}
-                        <TableCell className="p-3 font-mono text-gray-500">
+                        <TableCell className="font-mono text-gray-500">
                           {formatDate(t.startDate)}
                         </TableCell>
-                        <TableCell className="p-3 font-mono text-gray-500">
+                        <TableCell className="font-mono text-gray-500">
                           {formatDate(t.dueDate)}
                         </TableCell>
-                        <TableCell className="p-3 font-mono text-gray-700 font-semibold">
+                        <TableCell className="font-mono text-gray-700 font-semibold">
                           {formatDate(t.completedAt)}
                         </TableCell>
 
                         {/* Delay Days Badge */}
-                        <TableCell className="p-3 text-center">
+                        <TableCell className="text-center">
                           {delayDays > 0 ? (
                             <Badge
                               variant="default"
@@ -577,7 +598,7 @@ export default function UserTaskDetails() {
                         </TableCell>
 
                         {/* Execution Status Badge */}
-                        <TableCell className="p-3 text-center">
+                        <TableCell className="text-center">
                           <Badge
                             variant="default"
                             className={
@@ -600,18 +621,7 @@ export default function UserTaskDetails() {
                         </TableCell>
                       </TableRow>
                     );
-                  })
-                ) : (
-                  <TableRow>
-                    <TableCell
-                      colSpan={9}
-                      className="p-8 text-center text-gray-500"
-                    >
-                      <Inbox className="h-8 w-8 text-gray-300 mx-auto mb-2" />
-                      No task records found matching the specified filters.
-                    </TableCell>
-                  </TableRow>
-                )}
+                  })}
               </TableBody>
             </Table>
           </div>

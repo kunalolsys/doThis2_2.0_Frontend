@@ -49,6 +49,8 @@ function Table({
   isLoading = false,
   loadingText = "Loading records...",
   emptyMessage = "No records found",
+  defaultRows = 10, // Default 10 rows height
+  fixedHeight = true, // By default locked height so 50/100 rows scroll inside table
   sortConfig,
   onSort,
   ...props
@@ -69,6 +71,9 @@ function Table({
     canScrollLeft: false,
     canScrollRight: false,
   });
+
+  // 40px sticky header + 38px per row (10 rows = 420px consistent height)
+  const computedHeightPx = 40 + defaultRows * 38;
 
   // Saved column order
   const [columnOrder, setColumnOrder] = React.useState(() => {
@@ -106,7 +111,7 @@ function Table({
   // Prop-level default pins reported by TableHead: { [originalColIdx]: "left" | "right" }
   const [defaultPins, setDefaultPins] = React.useState({});
 
-  // Register ALL columns (both visible & hidden) from header row so reload never drops hidden columns
+  // Register ALL columns (both visible & hidden) from header row
   const syncAllHeaderColumns = React.useCallback((allLabelsMap) => {
     setColMeta((prev) => {
       const prevKeys = Object.keys(prev);
@@ -206,7 +211,7 @@ function Table({
         const current = prev[origIdx] ?? defaultPins[origIdx] ?? null;
         const next = { ...prev };
         if (current === side || side === null) {
-          next[origIdx] = null; // explicitly unpinned
+          next[origIdx] = null;
         } else {
           next[origIdx] = side;
         }
@@ -230,7 +235,7 @@ function Table({
   const getEffectivePin = React.useCallback(
     (origIdx, totalCols, isActionsCol = false) => {
       if (Object.prototype.hasOwnProperty.call(pinnedCols, origIdx)) {
-        return pinnedCols[origIdx]; // "left" | "right" | null
+        return pinnedCols[origIdx];
       }
       if (defaultPins[origIdx]) {
         return defaultPins[origIdx];
@@ -337,7 +342,7 @@ function Table({
     };
   }, [settingsOpen, updateMenuPosition]);
 
-  // Reorder by original column indices (used by Settings Popover drag-and-drop)
+  // Reorder by original column indices (Settings Popover drag-and-drop)
   const reorderByOrigIndex = React.useCallback(
     (fromOrigIdx, toOrigIdx, totalCols) => {
       if (
@@ -379,7 +384,7 @@ function Table({
     [storageKey],
   );
 
-  // Reorder by visible visual indices (used by TableHead direct drag-and-drop)
+  // Reorder by visible visual indices (TableHead direct drag-and-drop)
   const reorderColumns = React.useCallback(
     (fromVisualIdx, toVisualIdx, totalCols) => {
       if (
@@ -425,7 +430,6 @@ function Table({
     [storageKey, hiddenCols],
   );
 
-  // Order registered entries according to live columnOrder so popover reflects & controls table position
   const registeredEntries = React.useMemo(() => {
     const entries = Object.entries(colMeta).map(([idx, label]) => ({
       origIdx: Number(idx),
@@ -489,10 +493,49 @@ function Table({
         onSort,
       }}
     >
+      {/* Scoped Thin Scrollbar Styling */}
+      <style>{`
+        .table-thin-scrollbar {
+          scrollbar-width: thin;
+          scrollbar-color: #cbd5e1 #f8fafc;
+        }
+        .table-thin-scrollbar::-webkit-scrollbar {
+          width: 6px;
+          height: 6px;
+        }
+        .table-thin-scrollbar::-webkit-scrollbar-track {
+          background: #f8fafc;
+          border-radius: 9999px;
+        }
+        .table-thin-scrollbar::-webkit-scrollbar-thumb {
+          background-color: #cbd5e1;
+          border-radius: 9999px;
+          border: 1px solid #f8fafc;
+        }
+        .table-thin-scrollbar::-webkit-scrollbar-thumb:hover {
+          background-color: #94a3b8;
+        }
+        .table-thin-scrollbar::-webkit-scrollbar-thumb:active {
+          background-color: #64748b;
+        }
+        .table-thin-scrollbar::-webkit-scrollbar-corner {
+          background: transparent;
+        }
+      `}</style>
+
       <div
         ref={containerRef}
         data-slot="table-container"
-        className="relative w-full overflow-x-auto rounded-xl border border-slate-200/90 bg-white shadow-2xs"
+        style={{
+          minHeight: `${computedHeightPx}px`,
+          ...(fixedHeight
+            ? {
+                height: `${computedHeightPx}px`,
+                maxHeight: `${computedHeightPx}px`,
+              }
+            : {}),
+        }}
+        className="table-thin-scrollbar relative w-full overflow-auto rounded-xl border border-slate-200/90 bg-white shadow-2xs"
       >
         <table
           data-slot="table"
@@ -543,7 +586,7 @@ function Table({
               )}
             </div>
 
-            <div className="max-h-64 overflow-y-auto p-1.5 space-y-0.5">
+            <div className="table-thin-scrollbar max-h-64 overflow-y-auto p-1.5 space-y-0.5">
               {registeredEntries.map(({ origIdx, label }) => {
                 const isHidden = Boolean(hiddenCols[origIdx]);
                 const isChecked = !isHidden;
@@ -668,7 +711,10 @@ function TableHeader({ className, ...props }) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("bg-slate-900 text-slate-100 [&_tr]:border-b-0", className)}
+      className={cn(
+        "sticky top-0 z-30 bg-slate-900 text-slate-100 [&_tr]:border-b-0",
+        className,
+      )}
       {...props}
     />
   );
@@ -715,7 +761,7 @@ function TableBody({
         <tr>
           <td
             colSpan={colSpan}
-            className="px-4 py-8 text-center text-xs text-slate-500 bg-white"
+            className="px-4 py-16 text-center text-xs text-slate-500 bg-white"
           >
             <div className="inline-flex items-center justify-center gap-2">
               <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
@@ -729,7 +775,7 @@ function TableBody({
         <tr>
           <td
             colSpan={colSpan}
-            className="px-4 py-8 text-center text-xs text-slate-500 bg-white"
+            className="px-4 py-16 text-center text-xs text-slate-500 bg-white"
           >
             <div className="inline-flex flex-col items-center justify-center gap-1.5">
               <Inbox className="h-5 w-5 text-slate-300" />
@@ -747,7 +793,7 @@ function TableFooter({ className, ...props }) {
     <tfoot
       data-slot="table-footer"
       className={cn(
-        "bg-slate-50 border-t border-slate-200 font-medium text-slate-700 [&>tr]:last:border-b-0",
+        "sticky bottom-0 z-20 bg-slate-50 border-t border-slate-200 font-medium text-slate-700 [&>tr]:last:border-b-0",
         className,
       )}
       {...props}
@@ -815,7 +861,7 @@ function TableRow({ className, children, ...props }) {
         ? [...ctx.columnOrder]
         : Array.from({ length: totalCols }, (_, i) => i);
 
-    // Filter out user-hidden columns (only when row has multiple columns, not a full-width colSpan row)
+    // Filter out user-hidden columns
     const visibleIndices =
       totalCols > 1
         ? baseIndices.filter((origIdx) => !ctx?.hiddenCols?.[origIdx])
@@ -906,8 +952,8 @@ function TableHead({
   className,
   children,
   sortKey,
-  pin, // Optional prop: "left" | "right"
-  columnLabel, // Optional clean label for column settings menu
+  pin,
+  columnLabel,
   style,
   "data-col-idx": colIdx,
   "data-orig-idx": origIdx,
@@ -1039,7 +1085,8 @@ function TableHead({
         activeDirection && "bg-indigo-950 text-indigo-300",
         isDragging && "opacity-50 bg-indigo-900",
         isDragOver && "border-l-2 border-l-indigo-400 bg-slate-800",
-        isPinned && "sticky z-20 bg-slate-800",
+        // Pinned headers get z-40 so they stay above both regular headers (z-30) and body cells (z-10)
+        isPinned && "sticky z-40 bg-slate-800",
         pinSide === "left" && isPinBoundary && "border-r border-slate-700",
         pinSide === "right" && isPinBoundary && "border-l border-slate-700",
         showLeftBoundaryShadow &&
@@ -1192,7 +1239,7 @@ function TableCell({
       data-slot="table-cell"
       style={stickyStyle}
       className={cn(
-        "px-2.5 py-1.5 text-left align-middle text-xs leading-tight text-slate-700 whitespace-nowrap border-b border-slate-100 transition-colors duration-150 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        "px-2.5 py-2 text-left align-middle text-xs leading-tight text-slate-700 whitespace-nowrap border-b border-slate-100 transition-colors duration-150 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         isPinned &&
           "sticky z-10 bg-white group-even/row:bg-slate-50 group-hover/row:bg-slate-100",
         pinSide === "left" && isPinBoundary && "border-r border-slate-200",

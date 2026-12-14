@@ -466,283 +466,199 @@ export default function BucketListingPage() {
       {/* ====================================================== */}
 
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-        <Table storageKey="bucket-listing-table">
-          <TableHeader className="bg-slate-50/80">
-            <TableRow className="hover:bg-slate-50/80">
-              <TableHead className="h-12 pl-6 text-xs font-medium text-slate-500 uppercase tracking-wide">
+        <Table
+          storageKey="bucket-listing-table"
+          isLoading={loading}
+          loadingText="Loading buckets..."
+          emptyMessage="No Buckets Found"
+          defaultRows={10}
+          fixedHeight={true}
+        >
+          <TableHeader>
+            <TableRow>
+              <TableHead pin="left" columnLabel="Bucket ID">
                 Bucket ID
               </TableHead>
-              <TableHead className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                Bucket Name
-              </TableHead>
-              <TableHead className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                Description
-              </TableHead>
-              {/* <TableHead className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                Assigned Target
-              </TableHead> */}
-              <TableHead className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                Created By
-              </TableHead>{" "}
-              <TableHead className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                Assigned To
-              </TableHead>
-              <TableHead className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                Created At
-              </TableHead>
-              <TableHead className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                Status
-              </TableHead>{" "}
+              <TableHead columnLabel="Bucket Name">Bucket Name</TableHead>
+              <TableHead columnLabel="Description">Description</TableHead>
+              <TableHead columnLabel="Created By">Created By</TableHead>
+              <TableHead columnLabel="Assigned To">Assigned To</TableHead>
+              <TableHead columnLabel="Created At">Created At</TableHead>
+              <TableHead columnLabel="Status">Status</TableHead>
               {(canUpdate || canDelete) && (
-                <TableHead className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                  Action
+                <TableHead pin="right" columnLabel="Actions">
+                  Actions
                 </TableHead>
               )}
             </TableRow>
           </TableHeader>
 
           <TableBody>
-            {loading ? (
-              [...Array(8)].map((_, i) => (
-                <TableRow key={i}>
-                  <TableCell colSpan={7}>
-                    <div className="h-12 rounded-lg bg-slate-100 animate-pulse" />
+            {buckets.map((bucket) => {
+              const users =
+                bucket.targetUsers?.length > 0
+                  ? bucket.targetUsers
+                  : bucket.assignedTargetUsers || [];
+
+              return (
+                <TableRow key={bucket._id}>
+                  {/* BUCKET ID */}
+                  <TableCell className="font-semibold text-slate-900">
+                    {bucket.bucketId || "-"}
                   </TableCell>
-                </TableRow>
-              ))
-            ) : buckets.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7}>
-                  <div className="py-20 flex flex-col items-center justify-center">
-                    <AlertCircle size={40} className="text-slate-300 mb-3" />
 
-                    <div className="text-lg font-medium text-slate-700">
-                      No Buckets Found
+                  {/* BUCKET NAME */}
+                  <TableCell>
+                    <div className="font-medium text-slate-800">
+                      {bucket.title}
                     </div>
+                  </TableCell>
 
-                    <div className="text-sm text-slate-400 mt-1">
-                      Try changing filters or search
+                  {/* DESCRIPTION */}
+                  <TableCell>
+                    <div
+                      className="max-w-[260px] truncate"
+                      title={bucket.description}
+                    >
+                      {bucket.description || "No description"}
                     </div>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              buckets.map((bucket) => {
-                const users =
-                  bucket.targetUsers?.length > 0
-                    ? bucket.targetUsers
-                    : bucket.assignedTargetUsers || [];
-                return (
-                  <TableRow
-                    key={bucket._id}
-                    className="hover:bg-slate-50 transition-colors"
-                  >
-                    {/* BUCKET ID */}
-                    <TableCell className="pl-6 py-4">
-                      <span className="text-sm text-slate-700 font-medium">
-                        {bucket.bucketId || "-"}
-                      </span>
-                    </TableCell>
-                    {/* BUCKET NAME */}
-                    <TableCell>
-                      <div className="text-sm font-medium text-slate-800">
-                        {bucket.title}
-                      </div>
-                    </TableCell>
-                    {/* DESCRIPTION */}
-                    <TableCell>
-                      <div className="max-w-[260px]">
-                        <p className="text-sm text-slate-600 line-clamp-2">
-                          {bucket.description || "No description"}
-                        </p>
-                      </div>
-                    </TableCell>
-                    {/* ASSIGNED TARGET */}
-                    {/* <TableCell>
-                    {bucket.assignmentMode === "Role" ? (
-                      <div>
-                        <div className="text-sm font-medium text-slate-700">
-                          {bucket.targetRole?.name || "-"}
-                        </div>
+                  </TableCell>
 
-                        <div className="text-xs text-slate-500 mt-1">
-                          {bucket.assignedTargetUsers?.length || 0} users
-                        </div>
+                  {/* CREATED BY */}
+                  <TableCell>
+                    <div>
+                      <div className="font-medium text-slate-700">
+                        {bucket.createdBy?.name || "-"}
                       </div>
-                    ) : (
-                      <div className="flex flex-wrap gap-1 max-w-[240px]">
-                        {bucket.targetUsers?.slice(0, 2)?.map((user) => (
-                          <span
-                            key={user._id}
-                            className="px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-[11px] text-slate-700"
-                          >
-                            {user.name}
-                          </span>
-                        ))}
-
-                        {bucket.targetUsers?.length > 2 && (
-                          <span className="px-2 py-1 rounded-md bg-blue-50 border border-blue-100 text-[11px] text-blue-700">
-                            +{bucket.targetUsers.length - 2} more
-                          </span>
-                        )}
+                      <div className="text-[11px] text-slate-500">
+                        {bucket.createdBy?.email || "-"}
                       </div>
-                    )}
-                  </TableCell> */}
-                    {/* CREATED BY */}
-                    <TableCell>
-                      <div>
-                        <div className="text-sm font-medium text-slate-700">
-                          {bucket.createdBy?.name || "-"}
-                        </div>
+                    </div>
+                  </TableCell>
 
-                        <div className="text-xs text-slate-500 mt-1">
-                          {bucket.createdBy?.email || "-"}
-                        </div>
-                      </div>
-                    </TableCell>{" "}
-                    <TableCell>
-                      {(() => {
-                        const users =
-                          bucket.targetUsers?.length > 0
-                            ? bucket.targetUsers
-                            : bucket.assignedTargetUsers || [];
+                  {/* ASSIGNED TO */}
+                  <TableCell>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {users.slice(0, 3).map((user) => (
+                        <span
+                          key={user._id}
+                          className="px-2 py-0.5 text-[11px] bg-blue-100 text-blue-700 rounded-full"
+                        >
+                          {user.name}
+                        </span>
+                      ))}
 
-                        return (
-                          <div className="flex flex-wrap items-center gap-1">
-                            {users.slice(0, 3).map((user) => (
-                              <span
-                                key={user._id}
-                                className="px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded-full"
-                              >
-                                {user.name}
+                      {users.length > 3 && (
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="px-2 py-0.5 text-[11px] bg-slate-100 text-slate-600 rounded-full cursor-pointer hover:bg-slate-200">
+                                +{users.length - 3} more
                               </span>
-                            ))}
+                            </TooltipTrigger>
 
-                            {users.length > 3 && (
-                              <TooltipProvider>
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <span className="px-2 py-1 text-xs bg-slate-100 text-slate-600 rounded-full cursor-pointer hover:bg-slate-200">
-                                      +{users.length - 3} more
-                                    </span>
-                                  </TooltipTrigger>
-
-                                  <TooltipContent
-                                    side="top"
-                                    className="max-w-xs p-3"
-                                  >
-                                    <div className="space-y-2">
-                                      {users.slice(3).map((user) => (
-                                        <div key={user._id}>
-                                          <div className="font-medium">
-                                            {user.name}
-                                          </div>
-                                          <div className="text-xs text-muted-foreground">
-                                            {user.email}
-                                          </div>
-                                        </div>
-                                      ))}
+                            <TooltipContent side="top" className="max-w-xs p-3">
+                              <div className="space-y-2">
+                                {users.slice(3).map((user) => (
+                                  <div key={user._id}>
+                                    <div className="font-medium">
+                                      {user.name}
                                     </div>
-                                  </TooltipContent>
-                                </Tooltip>
-                              </TooltipProvider>
-                            )}
-                          </div>
-                        );
-                      })()}
-                    </TableCell>
-                    {/* CREATED AT */}
-                    <TableCell>
-                      <div className="text-sm text-slate-700">
-                        {new Date(bucket.createdAt).toLocaleDateString(
-                          "en-IN",
-                          {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          },
-                        )}
-                      </div>
+                                    <div className="text-xs text-muted-foreground">
+                                      {user.email}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      )}
+                    </div>
+                  </TableCell>
 
-                      <div className="text-xs text-slate-400 mt-1">
-                        {new Date(bucket.createdAt).toLocaleTimeString(
-                          "en-IN",
-                          {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          },
-                        )}
-                      </div>
-                    </TableCell>
-                    {/* STATUS */}
-                    <TableCell>
-                      <div
-                        className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border text-[11px] font-medium"
+                  {/* CREATED AT */}
+                  <TableCell>
+                    <div className="text-slate-700">
+                      {new Date(bucket.createdAt).toLocaleDateString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {new Date(bucket.createdAt).toLocaleTimeString("en-IN", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </div>
+                  </TableCell>
+
+                  {/* STATUS */}
+                  <TableCell>
+                    <div
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium"
+                      style={{
+                        color:
+                          bucket.distributionStatus === "Distributed"
+                            ? "#0D9488"
+                            : "#D97706",
+                        background:
+                          bucket.distributionStatus === "Distributed"
+                            ? "#F0FDFA"
+                            : "#FFFBEB",
+                        borderColor:
+                          bucket.distributionStatus === "Distributed"
+                            ? "#99F6E4"
+                            : "#FDE68A",
+                      }}
+                    >
+                      <span
+                        className="w-1.5 h-1.5 rounded-full"
                         style={{
-                          color:
+                          background:
                             bucket.distributionStatus === "Distributed"
                               ? "#0D9488"
                               : "#D97706",
-
-                          background:
-                            bucket.distributionStatus === "Distributed"
-                              ? "#F0FDFA"
-                              : "#FFFBEB",
-
-                          borderColor:
-                            bucket.distributionStatus === "Distributed"
-                              ? "#99F6E4"
-                              : "#FDE68A",
                         }}
-                      >
-                        <span
-                          className="w-2 h-2 rounded-full"
-                          style={{
-                            background:
-                              bucket.distributionStatus === "Distributed"
-                                ? "#0D9488"
-                                : "#D97706",
-                          }}
-                        />
+                      />
+                      {bucket.distributionStatus}
+                    </div>
+                  </TableCell>
 
-                        {bucket.distributionStatus}
+                  {/* ACTIONS */}
+                  {(canUpdate || canDelete) && (
+                    <TableCell>
+                      <div className="flex items-center gap-1.5">
+                        {canUpdate && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate(
+                                `/delegate/task-buckets/edit/${bucket._id}`,
+                              )
+                            }
+                            className="h-7 w-7 rounded-md border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-200 flex items-center justify-center transition-all cursor-pointer"
+                          >
+                            <Edit size={14} className="text-blue-600" />
+                          </button>
+                        )}
+
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => openDeleteModal(bucket)}
+                            className="h-7 w-7 rounded-md border border-slate-200 bg-white hover:bg-red-50 hover:border-red-200 flex items-center justify-center transition-all cursor-pointer"
+                          >
+                            <Trash2 size={14} className="text-red-600" />
+                          </button>
+                        )}
                       </div>
                     </TableCell>
-                    {(canUpdate || canDelete) && (
-                      <TableCell className="">
-                        <div className="flex items-center gap-2">
-                          {/* EDIT */}
-
-                          {canUpdate && (
-                            <button
-                              onClick={() =>
-                                navigate(
-                                  `/delegate/task-buckets/edit/${bucket._id}`,
-                                )
-                              }
-                              className="h-9 w-9 rounded-lg border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-200 flex items-center justify-center transition-all"
-                            >
-                              <Edit size={16} className="text-blue-600" />
-                            </button>
-                          )}
-
-                          {/* DELETE */}
-
-                          {canDelete && (
-                            <button
-                              onClick={() => openDeleteModal(bucket)}
-                              className="h-9 w-9 rounded-lg border border-slate-200 bg-white hover:bg-red-50 hover:border-red-200 flex items-center justify-center transition-all"
-                            >
-                              <Trash2 size={16} className="text-red-600" />
-                            </button>
-                          )}
-                        </div>
-                      </TableCell>
-                    )}
-                  </TableRow>
-                );
-              })
-            )}
+                  )}
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>

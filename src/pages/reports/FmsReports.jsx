@@ -17,6 +17,14 @@ import {
   RadialBar,
 } from "recharts";
 import {
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Table,
+} from "../../components/ui/table";
+import {
   AlertCircle,
   CheckCircle2,
   Clock,
@@ -73,9 +81,21 @@ const STATUS_META = {
   Overdue: { color: TOKEN.red, bg: TOKEN.redGlow, label: "Overdue" },
   Pending: { color: TOKEN.amber, bg: TOKEN.amberGlow, label: "Pending" },
   Completed: { color: TOKEN.green, bg: TOKEN.greenGlow, label: "Completed" },
-  "In Progress": { color: TOKEN.accent, bg: "rgba(37,99,235,0.12)", label: "In Progress" },
-  Ongoing: { color: TOKEN.accent, bg: "rgba(37,99,235,0.12)", label: "Ongoing" },
-  Stopped: { color: TOKEN.muted, bg: "rgba(100,116,139,0.12)", label: "Stopped" },
+  "In Progress": {
+    color: TOKEN.accent,
+    bg: "rgba(37,99,235,0.12)",
+    label: "In Progress",
+  },
+  Ongoing: {
+    color: TOKEN.accent,
+    bg: "rgba(37,99,235,0.12)",
+    label: "Ongoing",
+  },
+  Stopped: {
+    color: TOKEN.muted,
+    bg: "rgba(100,116,139,0.12)",
+    label: "Stopped",
+  },
   "Not Done": { color: TOKEN.red, bg: TOKEN.redGlow, label: "Not Done" },
 };
 
@@ -461,7 +481,10 @@ const FmsReports = () => {
 
     // Aggregate global overdue, completed, and pending counts from templateStats
     const overdue = stats.reduce((acc, curr) => acc + (curr.overdue || 0), 0);
-    const completed = stats.reduce((acc, curr) => acc + (curr.completed || 0), 0);
+    const completed = stats.reduce(
+      (acc, curr) => acc + (curr.completed || 0),
+      0,
+    );
     const pending = stats.reduce((acc, curr) => acc + (curr.pending || 0), 0);
 
     const ongoingInstances = [
@@ -1034,57 +1057,68 @@ const FmsReports = () => {
                   </span>
                 </div>
               </div>
-              <div style={{ overflowX: "auto" }}>
-                <table style={S.table}>
-                  <thead>
-                    <tr>
-                      {[
-                        "#",
-                        "Task ID",
-                        "Description",
-                        "Template",
-                        "Assigned To",
-                        "Assigned By",
-                        "Dept",
-                        "Frequency",
-                        "Planned Start",
-                        "Due Date",
-                        "Status",
-                      ].map((h) => (
-                        <th key={h} style={S.th}>
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
+
+              <div className="p-4">
+                <Table
+                  storageKey="tab-task-details-table"
+                  isLoading={loading}
+                  loadingText="Loading tasks..."
+                  emptyMessage="No tasks found"
+                  defaultRows={10}
+                  fixedHeight={true}
+                >
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead
+                        pin="left"
+                        columnLabel="#"
+                        className="w-[54px]"
+                      >
+                        #
+                      </TableHead>
+                      <TableHead pin="left" columnLabel="Task ID">
+                        Task ID
+                      </TableHead>
+                      <TableHead columnLabel="Description">
+                        Description
+                      </TableHead>
+                      <TableHead columnLabel="Template">Template</TableHead>
+                      <TableHead columnLabel="Assigned To">
+                        Assigned To
+                      </TableHead>
+                      <TableHead columnLabel="Assigned By">
+                        Assigned By
+                      </TableHead>
+                      <TableHead columnLabel="Dept">Dept</TableHead>
+                      <TableHead columnLabel="Frequency">Frequency</TableHead>
+                      <TableHead columnLabel="Planned Start">
+                        Planned Start
+                      </TableHead>
+                      <TableHead columnLabel="Due Date">Due Date</TableHead>
+                      <TableHead pin="right" columnLabel="Status">
+                        Status
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+
+                  <TableBody>
                     {data.tasks.map((t, idx) => {
                       const sm = STATUS_META[t.status] || {
                         color: TOKEN.muted,
                         bg: TOKEN.border,
                         label: t.status,
                       };
-                      const row = idx % 2 === 0;
+
                       return (
-                        <tr
-                          key={t._id || idx}
-                          style={{
-                            background: row ? "transparent" : "#F8FAFC",
-                          }}
-                        >
-                          <td
-                            style={{
-                              ...S.td,
-                              color: TOKEN.muted,
-                              fontSize: "12px",
-                            }}
-                          >
+                        <TableRow key={t._id || idx}>
+                          <TableCell className="text-slate-500 text-xs">
                             {(data.pagination.current - 1) *
                               data.pagination.limit +
                               idx +
                               1}
-                          </td>
-                          <td style={S.td}>
+                          </TableCell>
+
+                          <TableCell>
                             <span
                               style={{
                                 fontFamily: "monospace",
@@ -1098,28 +1132,33 @@ const FmsReports = () => {
                             >
                               {t.taskId || t.TaskId}
                             </span>
-                          </td>
-                          <td style={{ ...S.td, maxWidth: "200px" }}>
+                          </TableCell>
+
+                          <TableCell>
                             <div
                               style={{
+                                maxWidth: "220px",
                                 fontSize: "13px",
                                 fontWeight: 500,
                                 overflow: "hidden",
                                 textOverflow: "ellipsis",
                                 whiteSpace: "nowrap",
                               }}
+                              title={t.description || t.title}
                             >
                               {t.description || t.title}
                             </div>
-                          </td>
-                          <td style={S.td}>
+                          </TableCell>
+
+                          <TableCell>
                             <div
                               style={{ fontSize: "12px", color: TOKEN.muted }}
                             >
                               {t.fmsInstanceId?.instanceName || "—"}
                             </div>
-                          </td>
-                          <td style={S.td}>
+                          </TableCell>
+
+                          <TableCell>
                             <div
                               style={{
                                 display: "flex",
@@ -1139,27 +1178,26 @@ const FmsReports = () => {
                                   fontSize: "11px",
                                   fontWeight: 700,
                                   color: "#fff",
+                                  flexShrink: 0,
                                 }}
                               >
                                 {t.assignedTo?.name?.charAt(0) || "?"}
                               </div>
-                              <div>
-                                <div
-                                  style={{
-                                    fontSize: "13px",
-                                    fontWeight: 500,
-                                  }}
-                                >
-                                  {t.assignedTo?.name || "—"}
-                                </div>
+                              <div
+                                style={{ fontSize: "13px", fontWeight: 500 }}
+                              >
+                                {t.assignedTo?.name || "—"}
                               </div>
                             </div>
-                          </td>
-                          <td style={S.td}>{t.assignedBy?.name || "—"}</td>
-                          <td style={S.td}>
+                          </TableCell>
+
+                          <TableCell>{t.assignedBy?.name || "—"}</TableCell>
+
+                          <TableCell>
                             {t.departmentOfAssignToUser?.name || "—"}
-                          </td>
-                          <td style={S.td}>
+                          </TableCell>
+
+                          <TableCell>
                             <span
                               style={{
                                 fontSize: "12px",
@@ -1172,10 +1210,10 @@ const FmsReports = () => {
                             >
                               {t.frequency || "—"}
                             </span>
-                          </td>
-                          <td
+                          </TableCell>
+
+                          <TableCell
                             style={{
-                              ...S.td,
                               fontSize: "12px",
                               color: TOKEN.muted,
                               whiteSpace: "nowrap",
@@ -1191,10 +1229,10 @@ const FmsReports = () => {
                                   },
                                 )
                               : "Pending"}
-                          </td>
-                          <td
+                          </TableCell>
+
+                          <TableCell
                             style={{
-                              ...S.td,
                               fontSize: "12px",
                               whiteSpace: "nowrap",
                             }}
@@ -1218,17 +1256,18 @@ const FmsReports = () => {
                                   )
                                 : "Pending"}
                             </div>
-                          </td>
-                          <td style={S.td}>
+                          </TableCell>
+
+                          <TableCell>
                             <span style={S.badge(sm.color, sm.bg)}>
                               {sm.label}
                             </span>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
 
               {/* Pagination */}
@@ -1342,22 +1381,16 @@ const FmsReports = () => {
                             i === 0 ? "rgba(245,158,11,0.06)" : "#F8FAFC",
                           borderRadius: "12px",
                           border: `1px solid ${
-                            i === 0
-                              ? "rgba(217,119,6,0.25)"
-                              : TOKEN.border
+                            i === 0 ? "rgba(217,119,6,0.25)" : TOKEN.border
                           }`,
                         }}
                       >
                         <RankBadge rank={i + 1} />
                         <div style={{ flex: 1 }}>
-                          <div
-                            style={{ fontWeight: 600, fontSize: "14px" }}
-                          >
+                          <div style={{ fontWeight: 600, fontSize: "14px" }}>
                             {p.userName}
                           </div>
-                          <div
-                            style={{ fontSize: "11px", color: TOKEN.muted }}
-                          >
+                          <div style={{ fontSize: "11px", color: TOKEN.muted }}>
                             {p.role} · {p.totalTasks} tasks
                           </div>
                           <div style={{ marginTop: "6px" }}>
@@ -1367,8 +1400,8 @@ const FmsReports = () => {
                                 p.score >= 80
                                   ? TOKEN.green
                                   : p.score >= 50
-                                  ? TOKEN.amber
-                                  : TOKEN.red
+                                    ? TOKEN.amber
+                                    : TOKEN.red
                               }
                             />
                           </div>
@@ -1382,15 +1415,13 @@ const FmsReports = () => {
                                 p.score >= 80
                                   ? TOKEN.green
                                   : p.score >= 50
-                                  ? TOKEN.amber
-                                  : TOKEN.red,
+                                    ? TOKEN.amber
+                                    : TOKEN.red,
                             }}
                           >
                             {p.score}%
                           </div>
-                          <div
-                            style={{ fontSize: "10px", color: TOKEN.muted }}
-                          >
+                          <div style={{ fontSize: "10px", color: TOKEN.muted }}>
                             score
                           </div>
                         </div>
@@ -1519,9 +1550,7 @@ const FmsReports = () => {
                         </div>
                         <Icon size={14} color={color} />
                       </div>
-                      <div
-                        style={{ fontSize: "28px", fontWeight: 800, color }}
-                      >
+                      <div style={{ fontSize: "28px", fontWeight: 800, color }}>
                         {value}
                       </div>
                     </div>
@@ -1627,26 +1656,17 @@ const FmsReports = () => {
                             {ts.assigned} assigned
                           </span>
                           <span
-                            style={S.badge(
-                              TOKEN.green,
-                              "rgba(16,185,129,0.1)",
-                            )}
+                            style={S.badge(TOKEN.green, "rgba(16,185,129,0.1)")}
                           >
                             {ts.completed} done
                           </span>
                           <span
-                            style={S.badge(
-                              TOKEN.red,
-                              "rgba(239,68,68,0.1)",
-                            )}
+                            style={S.badge(TOKEN.red, "rgba(239,68,68,0.1)")}
                           >
                             {ts.overdue || 0} overdue
                           </span>
                           <span
-                            style={S.badge(
-                              TOKEN.amber,
-                              "rgba(245,158,11,0.1)",
-                            )}
+                            style={S.badge(TOKEN.amber, "rgba(245,158,11,0.1)")}
                           >
                             {ts.pending || 0} pending
                           </span>

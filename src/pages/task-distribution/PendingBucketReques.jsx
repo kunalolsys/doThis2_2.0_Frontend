@@ -25,7 +25,14 @@ import {
   AlertCircle,
   Download,
 } from "lucide-react";
-
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "../../components/ui/table";
 import {
   Card,
   CardContent,
@@ -36,20 +43,6 @@ import {
   Label,
   Textarea,
   Badge,
-  //   Checkbox,
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-  RadioGroup,
-  RadioGroupItem,
-  Table,
-  TableBody,
-  TableHeader,
-  TableCell,
-  TableRow,
-  TableHead,
 } from "../../components/ui/index.jsx";
 import {
   Dialog,
@@ -766,49 +759,97 @@ const PendingBucketRequest = () => {
                 )}
               </CardContent>
             </Card>
+            <Card className="rounded-xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
+              <CardHeader className="border-b border-slate-100 bg-slate-50/70 px-5 py-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <CardTitle className="flex items-center gap-2.5 text-base font-semibold text-slate-900">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100">
+                      <Flag className="w-4 h-4" />
+                    </div>
+                    <span>Pending Task Bucket Requests</span>
+                  </CardTitle>
 
-            <Card className="rounded-[30px] border-0 shadow-xl">
-              <CardHeader className="border-b bg-slate-50 rounded-t-[30px]">
-                <CardTitle className="flex items-center gap-2 justify-between">
-                  <div className="flex items-center">
-                    <Flag className="w-5 h-5 text-indigo-600" />
-                    Pending Task Bucket Requests
-                  </div>
                   <Button
+                    type="button"
                     variant="outline"
+                    size="sm"
                     onClick={handleExportBuckets}
-                    className="h-10 rounded-xl bg-white me-1 gap-1"
+                    className="h-9 rounded-lg bg-white px-3.5 text-xs font-medium text-slate-700 border-slate-200 hover:bg-slate-50 gap-1.5 cursor-pointer"
                   >
-                    <ExportOutlined size={15} />
+                    <ExportOutlined className="text-xs" />
                     Export
                   </Button>
-                </CardTitle>
+                </div>
               </CardHeader>
 
-              <CardContent className="p-6">
-                <Table>
+              <CardContent className="p-4">
+                <Table
+                  storageKey="pending_buckets_table"
+                  isLoading={typeof loading !== "undefined" ? loading : false}
+                  loadingText="Loading buckets..."
+                  emptyMessage="No bucket requests found"
+                  defaultRows={10}
+                  fixedHeight={true}
+                >
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-[60px]">
+                      <TableHead
+                        columnLabel="Select"
+                        pin="left"
+                        className="w-[52px]"
+                      >
                         <Checkbox
                           checked={allSelected}
                           onCheckedChange={toggleSelectAll}
                         />
                       </TableHead>
-                      <TableHead>Title</TableHead>
-                      <TableHead>Description</TableHead>
-                      <TableHead>Location</TableHead>
-                      <TableHead>Start Date</TableHead>
-                      <TableHead>Task End Days</TableHead>
-                      <TableHead>Attachment</TableHead>
-                      <TableHead>Status</TableHead>
+                      <TableHead columnLabel="Title" className="min-w-[180px]">
+                        Title
+                      </TableHead>
+                      <TableHead
+                        columnLabel="Description"
+                        className="min-w-[220px]"
+                      >
+                        Description
+                      </TableHead>
+                      <TableHead
+                        columnLabel="Location"
+                        className="min-w-[150px]"
+                      >
+                        Location
+                      </TableHead>
+                      <TableHead
+                        columnLabel="Start Date"
+                        className="min-w-[155px]"
+                      >
+                        Start Date
+                      </TableHead>
+                      <TableHead
+                        columnLabel="Task End Days"
+                        className="min-w-[130px]"
+                      >
+                        Task End Days
+                      </TableHead>
+                      <TableHead
+                        columnLabel="Attachment"
+                        className="min-w-[180px]"
+                      >
+                        Attachment
+                      </TableHead>
+                      <TableHead
+                        columnLabel="Status"
+                        pin="right"
+                        className="min-w-[115px]"
+                      >
+                        Status
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
+
                   <TableBody>
                     {Array.isArray(requests) &&
-                      requests.length > 0 &&
-                      requests?.map((row, index) => (
-                        <TableRow key={row._id}>
+                      requests.map((row, index) => (
+                        <TableRow key={row._id || index}>
                           <TableCell>
                             <Checkbox
                               disabled={row.status === "Converted"}
@@ -818,20 +859,22 @@ const PendingBucketRequest = () => {
                               }
                             />
                           </TableCell>
+
                           <TableCell>
                             <Input
                               disabled={row.status === "Converted"}
-                              value={row.title}
+                              value={row.title || ""}
                               onChange={(e) =>
                                 updateRequest(index, "title", e.target.value)
                               }
+                              className="h-8 min-w-[160px] text-xs bg-white"
                             />
                           </TableCell>
 
                           <TableCell>
                             <Input
                               disabled={row.status === "Converted"}
-                              value={row.description}
+                              value={row.description || ""}
                               onChange={(e) =>
                                 updateRequest(
                                   index,
@@ -839,23 +882,25 @@ const PendingBucketRequest = () => {
                                   e.target.value,
                                 )
                               }
+                              className="h-8 min-w-[200px] text-xs bg-white"
                             />
                           </TableCell>
 
                           <TableCell>
                             <Input
                               disabled={row.status === "Converted"}
-                              value={row.location}
+                              value={row.location || ""}
                               onChange={(e) =>
                                 updateRequest(index, "location", e.target.value)
                               }
+                              className="h-8 min-w-[135px] text-xs bg-white"
                             />
                           </TableCell>
 
                           <TableCell>
                             <DatePicker
                               disabled={row.status === "Converted"}
-                              className="w-full"
+                              className="w-full min-w-[140px] h-8"
                               format="DD MMM YYYY"
                               value={
                                 row.startDate ? dayjs(row.startDate) : null
@@ -871,29 +916,16 @@ const PendingBucketRequest = () => {
                               disabled={row.status === "Converted"}
                               type="text"
                               inputMode="numeric"
-                              min={0}
-                              value={row.taskEndDays}
+                              value={row.taskEndDays ?? ""}
                               onChange={(e) => {
                                 const value = e.target.value.replace(/\D/g, "");
-
                                 if (value === "" || Number(value) >= 1) {
                                   updateRequest(index, "taskEndDays", value);
                                 }
                               }}
-                              placeholder="Enter days"
+                              placeholder="Days"
+                              className="h-8 min-w-[110px] text-xs bg-white"
                             />
-                            {/* <Input
-                            disabled={row.status === "Converted"}
-                            type="number"
-                            value={row.taskEndDays}
-                            onChange={(e) =>
-                              updateRequest(
-                                index,
-                                "taskEndDays",
-                                e.target.value,
-                              )
-                            }
-                          /> */}
                           </TableCell>
 
                           <TableCell>
@@ -902,11 +934,10 @@ const PendingBucketRequest = () => {
                               row.attachmentFile.length > 0 ? (
                                 <ViewLink file={row.attachmentFile} />
                               ) : (
-                                "NA"
+                                <span className="text-slate-400">NA</span>
                               )
                             ) : (
                               <AttachmentUpload
-                                // disabled={row.status === "Converted"}
                                 fileList={row.fileList || []}
                                 setFileList={(files) =>
                                   updateRequest(index, "fileList", files)
@@ -917,6 +948,7 @@ const PendingBucketRequest = () => {
                               />
                             )}
                           </TableCell>
+
                           <TableCell>
                             <Tag
                               color={
@@ -934,11 +966,6 @@ const PendingBucketRequest = () => {
                       ))}
                   </TableBody>
                 </Table>
-                {Array.isArray(requests) && requests.length == 0 && (
-                  <div className="w-full flex flex-col items-center justify-center text-sm text-slate-400 mt-2">
-                    No record found
-                  </div>
-                )}
               </CardContent>
             </Card>
           </div>
