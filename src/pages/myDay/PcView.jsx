@@ -90,8 +90,10 @@ import { fetchTasksWithStats } from "../../redux/slices/task/taskSlice.js";
 import { Label } from "../../components/ui/index.jsx";
 import dayjs from "dayjs";
 import TaskChat from "../../components/TaskChat.jsx";
+import TableColumnFilter from "../../components/TableColumnFilter";
 import { useSocket } from "../../context/SocketContext.jsx";
-import { Popover } from "antd";
+import { message, Popover } from "antd";
+import DescriptionDialog from "../../components/DescriptionDialog.jsx";
 
 // --- Helper Components ---
 
@@ -293,7 +295,7 @@ const TaskProgress = ({ completed, total }) => {
 
 // Stats Cards Component
 const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
-  if (!allTaskCounts) return;
+  // if (!allTaskCounts) return;
   const getCardClass = (type, color) => `
     cursor-pointer transition-all duration-200 transform hover:scale-105
     ${selectedStat === type ? `ring-2 ring-${color}-500 shadow-lg` : ""}
@@ -305,7 +307,7 @@ const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
         className={`${getCardClass("total", "blue")} bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200`}
         onClick={() => onStatClick("total")}
       >
-        <CardContent className="p-4">
+        <CardContent className="p-2">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-blue-600">
@@ -325,7 +327,7 @@ const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
         className={`${getCardClass("pending", "yellow")} bg-gradient-to-br from-yellow-50 to-yellow-100 border-yellow-200`}
         onClick={() => onStatClick("pending")}
       >
-        <CardContent className="p-4">
+        <CardContent className="p-2">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-yellow-700">Pending</p>
@@ -344,7 +346,7 @@ const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
         className={`${getCardClass("overdue", "red")} bg-gradient-to-br from-red-50 to-red-100 border-red-200`}
         onClick={() => onStatClick("overdue")}
       >
-        <CardContent className="p-4">
+        <CardContent className="p-2">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-red-600">Overdue</p>
@@ -362,7 +364,7 @@ const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
         className={`${getCardClass("completed", "green")} bg-gradient-to-br from-green-50 to-green-100 border-green-200`}
         onClick={() => onStatClick("completed")}
       >
-        <CardContent className="p-4">
+        <CardContent className="p-2">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-green-600">Completed</p>
@@ -398,123 +400,182 @@ const FilterBar = ({
   selectedSrManager,
   setSelectedSrManager,
   currentUser,
+  filterColumns,
+  columnFilters,
+  onApplyColumnFilters,
 }) => {
   const handleFilterChange = (setter, value) => {
     setter(value);
   };
 
-  const userRole = currentUser?.role?.name;
-  const isAdminOrOwner = userRole === "Admin" || userRole === "Owner";
-  const isSrManager = userRole === "Sr. Manager";
-
   return (
-    <div className="flex flex-col md:flex-row gap-3 p-4 bg-gray-50 rounded-lg border">
-      <div className="relative flex-1">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-        <Input
-          placeholder="Search by Task ID or Title..."
-          className="pl-10 bg-white"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
+    <div className="mb-2 rounded-xl border border-slate-200/90 bg-white shadow-2xs overflow-visible">
+      {/* Primary Controls Row — Single Horizontal Line */}
+      <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 p-3 bg-gradient-to-b from-slate-50/70 to-white">
+        {/* Search Input */}
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+          <Input
+            placeholder="Search by Task ID or Title..."
+            className="h-9 w-full pl-9 pr-8 rounded-lg border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 shadow-2xs focus-visible:border-indigo-400 focus-visible:ring-2 focus-visible:ring-indigo-500/15 transition-all"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm("")}
+              title="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-semibold cursor-pointer"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        {/* Role & Status Dropdowns (Inline Row) */}
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+          {/* All Sr. Managers Filter */}
+          <Select
+            value={selectedSrManager}
+            onValueChange={(val) =>
+              handleFilterChange(setSelectedSrManager, val)
+            }
+          >
+            <SelectTrigger className="h-9 w-[145px] rounded-lg border-slate-200 bg-white text-xs font-medium text-slate-700 shadow-2xs hover:border-slate-300 focus:ring-2 focus:ring-indigo-500/15">
+              <SelectValue placeholder="All Sr. Managers" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem
+                value="all"
+                className="text-xs font-semibold text-purple-700"
+              >
+                All Sr. Managers
+              </SelectItem>
+              {srManagers.map((srManager) => (
+                <SelectItem
+                  key={srManager._id}
+                  value={srManager._id}
+                  className="text-xs"
+                >
+                  {srManager.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {/* All Managers Filter */}
+          <Select
+            value={selectedManager}
+            onValueChange={(val) => handleFilterChange(setSelectedManager, val)}
+          >
+            <SelectTrigger className="h-9 w-[140px] rounded-lg border-slate-200 bg-white text-xs font-medium text-slate-700 shadow-2xs hover:border-slate-300 focus:ring-2 focus:ring-indigo-500/15">
+              <SelectValue placeholder="All Managers" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem
+                value="all"
+                className="text-xs font-semibold text-green-700"
+              >
+                All Managers
+              </SelectItem>
+              {managers.map((manager) => (
+                <SelectItem
+                  key={manager._id}
+                  value={manager._id}
+                  className="text-xs"
+                >
+                  {manager.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {/* All Doers Filter */}
+          <Select
+            value={selectedDoer}
+            onValueChange={(val) => handleFilterChange(setSelectedDoer, val)}
+          >
+            <SelectTrigger className="h-9 w-[135px] rounded-lg border-slate-200 bg-white text-xs font-medium text-slate-700 shadow-2xs hover:border-slate-300 focus:ring-2 focus:ring-indigo-500/15">
+              <SelectValue placeholder="All Doers" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem
+                value="all"
+                className="text-xs font-semibold text-blue-700"
+              >
+                All Doers
+              </SelectItem>
+              {doers.map((doer) => (
+                <SelectItem key={doer._id} value={doer._id} className="text-xs">
+                  {doer.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {/* Status Filter */}
+          <Select
+            value={selectedFilterStatus}
+            onValueChange={setSelectedFilterStatus}
+          >
+            <SelectTrigger className="h-9 w-[135px] rounded-lg border-slate-200 bg-white text-xs font-medium text-slate-700 shadow-2xs hover:border-slate-300 focus:ring-2 focus:ring-indigo-500/15">
+              <SelectValue placeholder="All Statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all" className="text-xs">
+                All Statuses
+              </SelectItem>
+              <SelectItem value="Pending" className="text-xs">
+                Pending
+              </SelectItem>
+              <SelectItem value="Completed" className="text-xs">
+                Completed
+              </SelectItem>
+              <SelectItem value="Overdue" className="text-xs">
+                Overdue
+              </SelectItem>
+              <SelectItem value="Due Today" className="text-xs">
+                Due Today
+              </SelectItem>
+              <SelectItem value="Reopened" className="text-xs">
+                Re-opened
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Export Action */}
+        {showExport && (
+          <Button
+            type="button"
+            className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold whitespace-nowrap shadow-2xs transition-colors cursor-pointer shrink-0"
+            onClick={onExport}
+            disabled={isExporting}
+          >
+            {isExporting ? (
+              <>
+                <RefreshCcw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                Exporting...
+              </>
+            ) : (
+              <>
+                <Upload className="mr-1.5 h-3.5 w-3.5" />
+                Export CSV
+              </>
+            )}
+          </Button>
+        )}
+      </div>
+
+      {/* Secondary Row: Smart Column Query Pills */}
+      <div className="px-3 py-2 bg-slate-50/75 border-t border-slate-100 rounded-b-xl">
+        <TableColumnFilter
+          columns={filterColumns}
+          activeFilters={columnFilters}
+          onApplyFilters={onApplyColumnFilters}
         />
       </div>
-
-      <div className="flex flex-col sm:flex-row gap-2 flex-[2]">
-        {/* All Sr. Managers Filter */}
-        <Select
-          value={selectedSrManager}
-          onValueChange={(val) => handleFilterChange(setSelectedSrManager, val)}
-        >
-          <SelectTrigger className="w-full bg-white">
-            <SelectValue placeholder="All Sr. Managers" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all" className="font-semibold text-purple-700">
-              All Sr. Managers
-            </SelectItem>
-            {srManagers.map((srManager) => (
-              <SelectItem key={srManager._id} value={srManager._id}>
-                {srManager.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        {/* All Managers Filter */}
-        <Select
-          value={selectedManager}
-          onValueChange={(val) => handleFilterChange(setSelectedManager, val)}
-        >
-          <SelectTrigger className="w-full bg-white">
-            <SelectValue placeholder="All Managers" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all" className="font-semibold text-green-700">
-              All Managers
-            </SelectItem>
-            {managers.map((manager) => (
-              <SelectItem key={manager._id} value={manager._id}>
-                {manager.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        {/* All Doers Filter */}
-        <Select
-          value={selectedDoer}
-          onValueChange={(val) => handleFilterChange(setSelectedDoer, val)}
-        >
-          <SelectTrigger className="w-full bg-white">
-            <SelectValue placeholder="All Doers" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all" className="font-semibold text-blue-700">
-              All Doers
-            </SelectItem>
-            {doers.map((doer) => (
-              <SelectItem key={doer._id} value={doer._id}>
-                {doer.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={selectedFilterStatus}
-          onValueChange={setSelectedFilterStatus}
-        >
-          <SelectTrigger className="w-full bg-white">
-            <SelectValue placeholder="All Statuses" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
-            <SelectItem value="Pending">Pending</SelectItem>
-            <SelectItem value="Completed">Completed</SelectItem>
-            <SelectItem value="Overdue">Overdue</SelectItem>
-            <SelectItem value="Due Today">Due Today</SelectItem>
-            <SelectItem value="Reopened">Re-opened</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      {showExport && (
-        <Button
-          className="bg-gray-800 hover:bg-gray-900 text-white whitespace-nowrap"
-          onClick={onExport}
-          disabled={isExporting}
-        >
-          {isExporting ? (
-            <>
-              <RefreshCcw className="mr-2 h-4 w-4 animate-spin" /> Exporting...
-            </>
-          ) : (
-            <>
-              <Upload className="mr-2 h-4 w-4" /> Export CSV
-            </>
-          )}
-        </Button>
-      )}
     </div>
   );
 };
@@ -606,7 +667,11 @@ const PCView = () => {
   const [selectedAssignor, setSelectedAssignor] = useState("all");
   const [activeTab, setActiveTab] = useState("today");
 
-  // ⚡ SUB-TAB ENGINE FILTER ("all" | "dothis" | "fms")
+  // Column Filters & Sorting State
+  const [columnFilters, setColumnFilters] = useState([]);
+  const [sortConfig, setSortConfig] = useState(null);
+
+  // SUB-TAB ENGINE FILTER ("all" | "dothis" | "fms")
   const [engineViewTab, setEngineViewTab] = useState("all");
 
   const [selectedStatFilter, setSelectedStatFilter] = useState(null);
@@ -623,6 +688,7 @@ const PCView = () => {
   const [doers, setDoers] = useState([]);
   const [managers, setManagers] = useState([]);
   const [srManagers, setSrManagers] = useState([]);
+  const [allUsers, setAllUsers] = useState([]);
 
   // Dialog states for new actions
   const [isChecklistDialogOpen, setIsChecklistDialogOpen] = useState(false);
@@ -744,7 +810,6 @@ const PCView = () => {
   }, [currentUser, reopenLoading, refreshTaskAfterReopen]);
 
   // --- Fetch Users for Filters ---
-  const [allUsers, setAllUsers] = useState([]);
   useEffect(() => {
     const fetchUsers = async () => {
       try {
@@ -752,13 +817,15 @@ const PCView = () => {
         const users = response.data?.data || [];
         setAllUsers(users);
 
-        const doers = users.filter((u) => u.role?.name === "member");
-        const managers = users.filter((u) => u.role?.name === "manager");
-        const srManagers = users.filter((u) => u.role?.name === "sr._manager");
+        const doersList = users.filter((u) => u.role?.name === "member");
+        const managersList = users.filter((u) => u.role?.name === "manager");
+        const srManagersList = users.filter(
+          (u) => u.role?.name === "sr._manager",
+        );
 
-        setDoers(doers);
-        setManagers(managers);
-        setSrManagers(srManagers);
+        setDoers(doersList);
+        setManagers(managersList);
+        setSrManagers(srManagersList);
       } catch (error) {
         console.error("Failed to fetch users:", error);
         toast.error("Could not load users.");
@@ -814,7 +881,135 @@ const PCView = () => {
   };
   const departmentId = getDepartmentIds(currentUser?.department);
 
-  // ⚡ SERVER-SIDE FETCH TRIGGER PASSING taskTypeFilter
+  // Universal Column Filter Definitions (Standard + Dynamic FMS Submission Fields)
+  const pcFilterColumns = useMemo(() => {
+    const userOptions = (allUsers || []).map((u) => ({
+      label: u.name,
+      value: u._id,
+    }));
+
+    const baseCols = [
+      { key: "TaskId", label: "Task ID", type: "text" },
+      { key: "title", label: "Task Title", type: "text" },
+      {
+        key: "assignedBy",
+        label: "Assigned By",
+        type: "select",
+        options: userOptions,
+      },
+      {
+        key: "assignedTo",
+        label: "Assigned To",
+        type: "select",
+        options: userOptions,
+      },
+      {
+        key: "type",
+        label: "Type",
+        type: "select",
+        options: [
+          { label: "Delegation", value: "Delegation" },
+          { label: "Recurring", value: "Recurring" },
+          { label: "FMS", value: "FMS" },
+        ],
+      },
+      { key: "startDate", label: "Start Date", type: "date" },
+      { key: "dueDate", label: "Due Date", type: "date" },
+      {
+        key: "status",
+        label: "Status",
+        type: "select",
+        options: [
+          { label: "Pending", value: "Pending" },
+          { label: "Completed", value: "Completed" },
+          { label: "Overdue", value: "Overdue" },
+          { label: "Due Today", value: "Due Today" },
+          { label: "Reopened", value: "Reopened" },
+        ],
+      },
+    ];
+
+    if (engineViewTab !== "fms") {
+      return baseCols;
+    }
+
+    const dynamicMetaMap = new Map();
+    const dynamicValuesMap = new Map();
+
+    (fetchedTasks || []).forEach((task) => {
+      if (
+        task?.taskType === "FmsInstanceTask" &&
+        task?.submissionData &&
+        typeof task.submissionData === "object"
+      ) {
+        Object.entries(task.submissionData).forEach(([key, field]) => {
+          if (
+            field &&
+            typeof field === "object" &&
+            field.isTableColumn === true &&
+            field.fieldType !== "csv" &&
+            field.fieldType !== "file"
+          ) {
+            if (!dynamicMetaMap.has(key)) {
+              dynamicMetaMap.set(key, {
+                label: field.label || formatLabel(key),
+                fieldType: field.fieldType,
+              });
+              dynamicValuesMap.set(key, new Set());
+            }
+
+            const rawVal = field.value;
+            if (
+              rawVal !== undefined &&
+              rawVal !== null &&
+              typeof rawVal !== "object" &&
+              String(rawVal).trim() !== ""
+            ) {
+              dynamicValuesMap.get(key).add(String(rawVal).trim());
+            }
+          }
+        });
+      }
+    });
+
+    const dynamicCols = Array.from(dynamicMetaMap.entries()).map(
+      ([key, meta]) => {
+        if (meta.fieldType === "date") {
+          return {
+            key: `submissionData.${key}.value`,
+            label: meta.label,
+            type: "date",
+          };
+        }
+
+        const uniqueValues = Array.from(dynamicValuesMap.get(key) || []);
+        const options = uniqueValues.map((val) => ({
+          label: val,
+          value: val,
+        }));
+
+        return {
+          key: `submissionData.${key}.value`,
+          label: meta.label,
+          type: options.length > 0 ? "select" : "text",
+          options,
+        };
+      },
+    );
+
+    return [...baseCols, ...dynamicCols];
+  }, [allUsers, fetchedTasks, engineViewTab]);
+
+  // Clear submissionData filters when switching away from FMS sub-tab
+  useEffect(() => {
+    if (engineViewTab !== "fms") {
+      setColumnFilters((prev) =>
+        prev.filter((f) => !String(f.key).startsWith("submissionData.")),
+      );
+    }
+  }, [engineViewTab]);
+
+  // SERVER-SIDE FETCH TRIGGER PASSING taskTypeFilter, columnFilters & sortConfig
   useEffect(() => {
     if (currentUser?._id) {
       dispatch(
@@ -828,7 +1023,10 @@ const PCView = () => {
           selectedManager,
           selectedSrManager,
           search: debouncedSearch,
-          taskTypeFilter: engineViewTab, // 👈 PASSES SUB-TAB TO BACKEND
+          taskTypeFilter: engineViewTab,
+          columnFilters,
+          sortBy: sortConfig?.key || null,
+          sortOrder: sortConfig?.direction || "desc",
           filters: {
             stat: selectedStatFilter || null,
             taskCategory: selectedStatFilter
@@ -850,7 +1048,7 @@ const PCView = () => {
     currentUser,
     dispatch,
     activeTab,
-    engineViewTab, // Refetch when sub-tab changes
+    engineViewTab,
     selectedStatFilter,
     selectedFilterStatus,
     selectedDoer,
@@ -861,9 +1059,11 @@ const PCView = () => {
     debouncedSearch,
     reopenLoading,
     refreshTaskAfterReopen,
+    columnFilters,
+    sortConfig,
   ]);
 
-  // ⚡ DYNAMIC HEADERS FOR FMS SUBMISSION DATA (Excluding CSV parent object)
+  // DYNAMIC HEADERS FOR FMS SUBMISSION DATA (Excluding raw fieldType === "csv")
   const dynamicFmsHeaders = useMemo(() => {
     const headersMap = new Map();
 
@@ -876,8 +1076,7 @@ const PCView = () => {
             field &&
             field.isTableColumn === true &&
             field.label &&
-            field.fieldType !== "csv" &&
-            !field.label.toLowerCase().includes("csv")
+            field.fieldType !== "csv"
           ) {
             headersMap.set(field.label, field.label);
           }
@@ -938,6 +1137,9 @@ const PCView = () => {
           selectedSrManager: selectedSrManager || null,
           search: debouncedSearch || searchTerm || "",
           taskTypeFilter: engineViewTab,
+          columnFilters,
+          sortBy: sortConfig?.key || null,
+          sortOrder: sortConfig?.direction || "desc",
           filters: {
             stat: selectedStatFilter || null,
             taskCategory: selectedStatFilter
@@ -965,14 +1167,14 @@ const PCView = () => {
 
   // --- Dynamic Table Headers ---
   const CommonTableHeaders = () => (
-    <TableHeader>
+    <TableHeader className="bg-gray-50">
       <TableRow>
         <TableHead>Sr. No.</TableHead>
-        <TableHead>Task Id</TableHead>
-        <TableHead>Task Title</TableHead>
+        <TableHead sortKey="TaskId">Task Id</TableHead>
+        <TableHead sortKey="title">Task Title</TableHead>
         <TableHead>Description</TableHead>
 
-        {/* ⚡ RENDER DYNAMIC HEADERS FOR FMS SUBMISSION DATA (ONLY IN FMS SUB-TAB) */}
+        {/* RENDER DYNAMIC HEADERS FOR FMS SUBMISSION DATA (ONLY IN FMS SUB-TAB) */}
         {engineViewTab === "fms" &&
           dynamicFmsHeaders.map((headerLabel) => (
             <TableHead
@@ -987,11 +1189,10 @@ const PCView = () => {
         <TableHead>Assigned To</TableHead>
         <TableHead>Type</TableHead>
         <TableHead>Attachment</TableHead>
-        <TableHead>Start Date & Time</TableHead>
-        <TableHead>Due Date & Time</TableHead>
+        <TableHead sortKey="startDate">Start Date & Time</TableHead>
+        <TableHead sortKey="dueDate">Due Date & Time</TableHead>
         <TableHead>Time left</TableHead>
-        <TableHead>Status</TableHead>
-        {/* <TableHead>Actions</TableHead> */}
+        <TableHead sortKey="status">Status</TableHead>
       </TableRow>
     </TableHeader>
   );
@@ -1101,8 +1302,7 @@ const PCView = () => {
           </Button>
         </TableCell>
 
-        {/* ⚡ RENDER DYNAMIC CELLS FOR FMS SUBMISSION DATA */}
-        {/* ⚡ RENDER DYNAMIC CELLS FOR FMS SUBMISSION DATA */}
+        {/* RENDER DYNAMIC CELLS FOR FMS SUBMISSION DATA */}
         {engineViewTab === "fms" &&
           dynamicFmsHeaders.map((headerLabel) => {
             const matchedField = task.submissionData
@@ -1314,7 +1514,7 @@ const PCView = () => {
 
   const renderTableContent = () => (
     <div className="space-y-4">
-      {/* ⚡ SUB-TAB ENGINE FILTER BUTTONS */}
+      {/* SUB-TAB ENGINE FILTER BUTTONS */}
       <div className="flex items-center gap-2 border-b pb-3 pt-1">
         <Button
           variant={engineViewTab === "all" ? "default" : "outline"}
@@ -1353,8 +1553,15 @@ const PCView = () => {
         </Button>
       </div>
 
-      <div className="overflow-x-auto">
-        <Table>
+      <div className="border rounded-lg bg-white overflow-hidden">
+        <Table
+          storageKey={`pc-tasks-${engineViewTab}-${dynamicFmsHeaders.length}`}
+          sortConfig={sortConfig}
+          onSort={(nextSort) => {
+            setSortConfig(nextSort);
+            setLocalCurrentPage(1);
+          }}
+        >
           <CommonTableHeaders />
           <TableBody>
             {fetchedTasks.length > 0 ? (
@@ -1400,7 +1607,7 @@ const PCView = () => {
           <Tabs
             value={activeTab}
             onValueChange={handleTabChange}
-            className="space-y-6"
+            // className="space-y-6"
           >
             <TabsList className="grid w-full grid-cols-4 p-1 bg-gray-100 rounded-lg">
               <TabsTrigger value="today">Today's Task</TabsTrigger>
@@ -1429,11 +1636,25 @@ const PCView = () => {
               selectedAssignor={selectedAssignor}
               setSelectedAssignor={setSelectedAssignor}
               currentUser={currentUser}
+              filterColumns={pcFilterColumns}
+              columnFilters={columnFilters}
+              onApplyColumnFilters={(next) => {
+                setColumnFilters(next);
+                setLocalCurrentPage(1);
+              }}
             />
 
             {status === "loading" && (
-              <div className="text-center py-10">
-                <RefreshCcw className="animate-spin h-6 w-6 text-blue-500 mx-auto" />
+              <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+                <div className="flex items-center justify-center h-11 w-11 rounded-full bg-indigo-50 border border-indigo-100 shadow-2xs mb-2.5">
+                  <RefreshCcw className="h-5 w-5 text-indigo-600 animate-spin" />
+                </div>
+                <p className="text-sm font-semibold text-slate-800 tracking-tight">
+                  Loading...
+                </p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Please wait while we fetch the latest data
+                </p>
               </div>
             )}
             {status !== "loading" && (
@@ -1645,7 +1866,7 @@ const PCView = () => {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      {/* <Dialog
         open={isDescriptionDialogOpen}
         onOpenChange={setIsDescriptionDialogOpen}
       >
@@ -1662,8 +1883,13 @@ const PCView = () => {
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
-
+      </Dialog> */}
+      <DescriptionDialog
+        open={isDescriptionDialogOpen}
+        onOpenChange={setIsDescriptionDialogOpen}
+        description={fullDescription}
+        title="Task Description" // Optional (default: "Description")
+      />
       <Dialog open={reopenModalOpen} onOpenChange={setReopenModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

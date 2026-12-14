@@ -64,6 +64,13 @@ import {
 import { Checkbox } from "../../components/ui/checkbox";
 import { Label } from "../../components/ui/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -1060,92 +1067,101 @@ const DepartmentCalender = () => {
               className="max-w-xs"
             />
           </div>
-          {deptStatus === "loading" && departments.length === 0 ? (
-            <p>Loading departments...</p>
-          ) : (
-            <Table storageKey="departments-table">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>DEPARTMENT</TableHead>
-                  <TableHead>SCHEDULE TYPE</TableHead>
+
+          <Table
+            storageKey="departments-table"
+            isLoading={deptStatus === "loading"}
+            loadingText="Loading departments..."
+            emptyMessage="No departments found."
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead>Department</TableHead>
+                <TableHead>Schedule Type</TableHead>
+                {(canUpdate || canDelete) && <TableHead>Actions</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {departments.map((dept) => (
+                <TableRow key={dept._id}>
+                  <TableCell className="font-medium">{dept.name}</TableCell>
+                  <TableCell>
+                    {dept.workingWeekDays ? (
+                      <Badge className="bg-purple-100 text-purple-800 border-purple-200">
+                        <Settings2 className="w-3 h-3 mr-1" /> Custom Schedule
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-gray-600">
+                        Global Default
+                      </Badge>
+                    )}
+                  </TableCell>
                   {(canUpdate || canDelete) && (
-                    <TableHead className="text-right">Actions</TableHead>
-                  )}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {departments.map((dept) => (
-                  <TableRow key={dept._id}>
-                    <TableCell className="font-medium">{dept.name}</TableCell>
-                    <TableCell>
-                      {dept.workingWeekDays ? (
-                        <Badge className="bg-purple-100 text-purple-800 border-purple-200">
-                          <Settings2 className="w-3 h-3 mr-1" /> Custom Schedule
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-gray-600">
-                          Global Default
-                        </Badge>
+                    <TableCell className="text-right">
+                      {canUpdate && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleEditClick(dept)}
+                        >
+                          <FilePenLine className="h-4 w-4" />
+                        </Button>
+                      )}
+                      {canDelete && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDeleteDepartment(dept._id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       )}
                     </TableCell>
-                    {(canUpdate || canDelete) && (
-                      <TableCell className="text-right">
-                        {canUpdate && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleEditClick(dept)}
-                          >
-                            <FilePenLine className="h-4 w-4" />
-                          </Button>
-                        )}
-                        {canDelete && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDeleteDepartment(dept._id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </TableCell>
-                    )}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </CardContent>
         {departments.length > 0 && (
           <CardFooter className="flex flex-col md:flex-row justify-between items-center mt-6 gap-4 border-t pt-6">
             <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-600">Rows per page:</span>
-              <select
-                value={departmentLimit}
-                onChange={(e) => {
-                  setDepartmentLimit(Number(e.target.value));
+              <span className="text-sm text-gray-600 whitespace-nowrap">
+                Rows per page:
+              </span>
+              <Select
+                value={String(departmentLimit)}
+                onValueChange={(val) => {
+                  setDepartmentLimit(Number(val));
                   setDepartmentPage(1);
                 }}
-                className="border border-gray-300 rounded px-3 py-1 text-sm"
                 disabled={deptStatus === "loading"}
               >
-                <option value={5}>5</option>
-                <option value={10}>10</option>
-                <option value={20}>20</option>
-              </select>
+                <SelectTrigger className="w-[72px] h-8 bg-white">
+                  <SelectValue placeholder={departmentLimit} />
+                </SelectTrigger>
+                <SelectContent position="popper" side="top" sideOffset={4}>
+                  <SelectItem value="5">5</SelectItem>
+                  <SelectItem value="10">10</SelectItem>
+                  <SelectItem value="20">20</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
+
             <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-700 font-medium mr-2">
+                Page <span className="font-bold">{departmentPage}</span> of{" "}
+                <span className="font-bold">{totalDepartmentPages || 1}</span>
+              </span>
               <Button
                 onClick={() => setDepartmentPage((p) => Math.max(1, p - 1))}
                 disabled={departmentPage === 1 || deptStatus === "loading"}
                 variant="outline"
+                size="sm"
+                className="h-8"
               >
                 Previous
               </Button>
-              <span className="text-sm text-gray-700 font-medium">
-                Page <span className="font-bold">{departmentPage}</span> of{" "}
-                <span className="font-bold">{totalDepartmentPages || 1}</span>
-              </span>
               <Button
                 onClick={() =>
                   setDepartmentPage((p) =>
@@ -1157,6 +1173,8 @@ const DepartmentCalender = () => {
                   deptStatus === "loading"
                 }
                 variant="outline"
+                size="sm"
+                className="h-8"
               >
                 Next
               </Button>
@@ -1329,129 +1347,139 @@ const DepartmentCalender = () => {
               className="max-w-xs"
             />
           </div>
-          {holidayStatus === "loading" && holidays.length === 0 ? (
-            <p>Loading holidays...</p>
-          ) : (
-            <Table storageKey="holidays-table">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>DATE</TableHead>
-                  <TableHead>HOLIDAY NAME</TableHead>
-                  <TableHead>SCOPE</TableHead>
-                  <TableHead>APPLICABLE DEPARTMENTS</TableHead>
-                  <TableHead>DESCRIPTION</TableHead>
-                  {(canUpdate || canDelete) && (
-                    <TableHead className="text-right">Actions</TableHead>
-                  )}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {Array.isArray(holidays) && holidays.length > 0 ? (
-                  holidays.map((holiday) => (
-                    <TableRow key={holiday._id}>
-                      <TableCell>{formatDate2_0(holiday.date)}</TableCell>
-                      <TableCell className="font-medium">
-                        {holiday.name}
-                      </TableCell>
-                      <TableCell>
-                        {holiday.isGlobal ? (
-                          <Badge className="bg-green-100 text-green-800 border-green-200">
-                            <Globe className="w-3 h-3 mr-1" /> Global
-                          </Badge>
-                        ) : (
-                          <Badge className="bg-blue-100 text-blue-800 border-blue-200">
-                            <Building2 className="w-3 h-3 mr-1" /> Departmental
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {holiday.isGlobal ? (
-                          <span className="text-xs text-gray-500">
-                            All Departments
-                          </span>
-                        ) : (
-                          <div className="flex flex-wrap gap-1">
-                            {holiday.applicableDepartments?.map((dept) => (
-                              <Badge
-                                key={dept._id || dept}
-                                variant="outline"
-                                className="text-xs"
-                              >
-                                {dept.name || "Dept"}
-                              </Badge>
-                            ))}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell>{holiday.description || "-"}</TableCell>
-                      {(canUpdate || canDelete) && (
-                        <TableCell className="text-right">
-                          {canUpdate && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleEditHolidayClick(holiday)}
-                            >
-                              <FilePenLine className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {canDelete && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleDeleteHoliday(holiday._id)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell
-                      colSpan={6}
-                      className="h-24 text-center text-muted-foreground font-medium"
-                    >
-                      No holidays found
+
+          <Table
+            storageKey="holidays-table"
+            isLoading={holidayStatus === "loading"}
+            loadingText="Loading holidays..."
+            emptyMessage="No holidays found."
+          >
+            {" "}
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Holiday Name</TableHead>
+                <TableHead>Scope</TableHead>
+                <TableHead>Applicable Departments</TableHead>
+                <TableHead>Description</TableHead>
+                {(canUpdate || canDelete) && <TableHead>Actions</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {Array.isArray(holidays) && holidays.length > 0 ? (
+                holidays.map((holiday) => (
+                  <TableRow key={holiday._id}>
+                    <TableCell>{formatDate2_0(holiday.date)}</TableCell>
+                    <TableCell className="font-medium">
+                      {holiday.name}
                     </TableCell>
+                    <TableCell>
+                      {holiday.isGlobal ? (
+                        <Badge className="bg-green-100 text-green-800 border-green-200">
+                          <Globe className="w-3 h-3 mr-1" /> Global
+                        </Badge>
+                      ) : (
+                        <Badge className="bg-blue-100 text-blue-800 border-blue-200">
+                          <Building2 className="w-3 h-3 mr-1" /> Departmental
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {holiday.isGlobal ? (
+                        <span className="text-xs text-gray-500">
+                          All Departments
+                        </span>
+                      ) : (
+                        <div className="flex flex-wrap gap-1">
+                          {holiday.applicableDepartments?.map((dept) => (
+                            <Badge
+                              key={dept._id || dept}
+                              variant="outline"
+                              className="text-xs"
+                            >
+                              {dept.name || "Dept"}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>{holiday.description || "-"}</TableCell>
+                    {(canUpdate || canDelete) && (
+                      <TableCell className="text-right">
+                        {canUpdate && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEditHolidayClick(holiday)}
+                          >
+                            <FilePenLine className="h-4 w-4" />
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDeleteHoliday(holiday._id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </TableCell>
+                    )}
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          )}
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell
+                    colSpan={6}
+                    className="h-24 text-center text-muted-foreground font-medium"
+                  >
+                    No holidays found
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
         </CardContent>
         {holidays.length > 0 && (
           <CardFooter className="flex flex-col md:flex-row justify-between items-center mt-6 gap-4 border-t pt-6">
             <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-600">Rows per page:</span>
-              <select
-                value={holidayLimit}
-                onChange={(e) => {
-                  setHolidayLimit(Number(e.target.value));
+              <span className="text-sm text-gray-600 whitespace-nowrap">
+                Rows per page:
+              </span>
+              <Select
+                value={String(holidayLimit)}
+                onValueChange={(val) => {
+                  setHolidayLimit(Number(val));
                   setHolidayPage(1);
                 }}
-                className="border border-gray-300 rounded px-3 py-1 text-sm"
                 disabled={holidayStatus === "loading"}
               >
-                <option value={5}>5</option>
-                <option value={10}>10</option>
-                <option value={20}>20</option>
-              </select>
+                <SelectTrigger className="w-[72px] h-8 bg-white">
+                  <SelectValue placeholder={holidayLimit} />
+                </SelectTrigger>
+                <SelectContent position="popper" side="top" sideOffset={4}>
+                  <SelectItem value="5">5</SelectItem>
+                  <SelectItem value="10">10</SelectItem>
+                  <SelectItem value="20">20</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
+
             <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-700 font-medium mr-2">
+                Page <span className="font-bold">{holidayPage}</span> of{" "}
+                <span className="font-bold">{totalHolidayPages || 1}</span>
+              </span>
               <Button
                 onClick={() => setHolidayPage((p) => Math.max(1, p - 1))}
                 disabled={holidayPage === 1 || holidayStatus === "loading"}
                 variant="outline"
+                size="sm"
+                className="h-8"
               >
                 Previous
               </Button>
-              <span className="text-sm text-gray-700 font-medium">
-                Page <span className="font-bold">{holidayPage}</span> of{" "}
-                <span className="font-bold">{totalHolidayPages || 1}</span>
-              </span>
               <Button
                 onClick={() =>
                   setHolidayPage((p) => Math.min(totalHolidayPages, p + 1))
@@ -1461,6 +1489,8 @@ const DepartmentCalender = () => {
                   holidayStatus === "loading"
                 }
                 variant="outline"
+                size="sm"
+                className="h-8"
               >
                 Next
               </Button>

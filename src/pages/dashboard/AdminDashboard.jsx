@@ -61,6 +61,57 @@ import axios from "axios";
 import api from "../../lib/api";
 import { useNavigate } from "react-router-dom";
 import { formatDate } from "../../lib/utilFunctions";
+import DescriptionDialog from "../../components/DescriptionDialog";
+
+/* ─── Lightweight Skeleton Helpers (Zero External Dependencies) ─── */
+const StatCardSkeleton = () => (
+  <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs animate-pulse">
+    <div className="flex items-center justify-between">
+      <div className="space-y-2.5 flex-1">
+        <div className="h-3.5 w-24 rounded-md bg-slate-200/80" />
+        <div className="h-7 w-16 rounded-md bg-slate-200" />
+      </div>
+      <div className="h-10 w-10 rounded-xl bg-slate-100 shrink-0" />
+    </div>
+  </div>
+);
+
+const DonutChartSkeleton = () => (
+  <div className="flex flex-col items-center justify-center h-[360px] gap-6 animate-pulse">
+    <div className="relative flex items-center justify-center h-48 w-48 rounded-full border-[18px] border-slate-200/80">
+      <div className="flex flex-col items-center gap-1.5">
+        <div className="h-6 w-14 rounded-md bg-slate-200" />
+        <div className="h-3 w-16 rounded-md bg-slate-100" />
+      </div>
+    </div>
+    <div className="flex items-center gap-4">
+      <div className="h-3 w-16 rounded-full bg-slate-200/80" />
+      <div className="h-3 w-16 rounded-full bg-slate-200/80" />
+      <div className="h-3 w-16 rounded-full bg-slate-200/80" />
+    </div>
+  </div>
+);
+
+const DeadlineItemSkeleton = () => (
+  <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 animate-pulse">
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex-1 space-y-2">
+        <div className="flex items-center gap-2">
+          <div className="h-4 w-44 rounded-md bg-slate-200" />
+          <div className="h-4 w-16 rounded-full bg-slate-200/70" />
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="h-3 w-24 rounded-md bg-slate-200/70" />
+          <div className="h-3 w-14 rounded-md bg-slate-100" />
+        </div>
+      </div>
+      <div className="space-y-1.5 flex flex-col items-end shrink-0">
+        <div className="h-3.5 w-20 rounded-md bg-slate-200" />
+        <div className="h-3 w-12 rounded-md bg-slate-200/70" />
+      </div>
+    </div>
+  </div>
+);
 
 const AdminDashboard = () => {
   const dispatch = useDispatch();
@@ -74,7 +125,7 @@ const AdminDashboard = () => {
   const isAdmin =
     currentUser?.role?.name === "Admin" || currentUser?.role?.name === "Owner";
   const redirectPath = isAdmin ? "/my-day/view" : "/my-day/mytasks";
-  // const displayTasks = isAdmin ? tasks : myTasks;
+
   const [userCount, setUserCount] = useState(0);
   const [fmsCounts, setFmsCounts] = useState({
     upcoming: 0,
@@ -88,7 +139,13 @@ const AdminDashboard = () => {
   const [fullDescription, setFullDescription] = useState("");
   const [allTaskForDashboard, setAllTaskForDashboard] = useState(null);
   const [filterType, setFilterType] = useState("all");
+
+  // Purely visual loading indicators (no logic changes)
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [fmsLoading, setFmsLoading] = useState(true);
+
   const fetchTasksForDashboard = async (filterType) => {
+    setDashboardLoading(true);
     try {
       const res = await dispatch(
         fetchTasksWithStats({
@@ -100,6 +157,8 @@ const AdminDashboard = () => {
       setAllTaskForDashboard(res);
     } catch (error) {
       console.log(error);
+    } finally {
+      setDashboardLoading(false);
     }
   };
 
@@ -162,11 +221,13 @@ const AdminDashboard = () => {
       );
     });
   }, [allTaskForDashboard]);
+
   const sortedUpcoming = useMemo(() => {
     return [...upcomingTasks].sort(
       (a, b) => new Date(a.dueDate) - new Date(b.dueDate),
     );
   }, [upcomingTasks]);
+
   const [topPerformers, setTopPerformers] = useState([]);
   const handleGetReport = async () => {
     try {
@@ -175,33 +236,41 @@ const AdminDashboard = () => {
       };
 
       const response = await api.post(`/mis/report`, payload);
-      // const users = response.data?.data || [];
       setTopPerformers(response.data.topPerformers);
     } catch (error) {
       console.log(error);
     }
   };
+
   useEffect(() => {
     handleGetReport();
     fetchActiveUserCount();
     fetchInstanceCount();
   }, []);
+
   const fetchActiveUserCount = async () => {
     const response = await api.get(`/setup/users/user-count`);
     setUserCount(response.data.totalUser);
   };
+
   const fetchInstanceCount = async () => {
-    const response = await api.get(`/fms/instances-count`);
-    const data = response.data.data;
-    setFmsCounts({
-      upcoming: data.upcoming,
-      ongoing: data.ongoing,
-      completed: data.completed,
-      onhold: data.onhold,
-      stopped: data.stopped,
-      total: data.total,
-    });
+    setFmsLoading(true);
+    try {
+      const response = await api.get(`/fms/instances-count`);
+      const data = response.data.data;
+      setFmsCounts({
+        upcoming: data.upcoming,
+        ongoing: data.ongoing,
+        completed: data.completed,
+        onhold: data.onhold,
+        stopped: data.stopped,
+        total: data.total,
+      });
+    } finally {
+      setFmsLoading(false);
+    }
   };
+
   const [modules, setModules] = useState([]);
   useEffect(() => {
     const fetch_ = async () => {
@@ -215,15 +284,16 @@ const AdminDashboard = () => {
     };
     fetch_();
   }, []);
+
   const role = Cookies.get("role") || "";
   const isSuper = role === "Super";
   const isAdminRole = role === "Admin";
+  const isAdminOrOwner = isSuper || isAdminRole;
   const isModuleEnabled = (moduleKey) => {
-    // ✅ Super user can access all modules
     if (isSuper) return true;
-
     return modules.some((m) => m.moduleKey === moduleKey && m.isEnabled);
   };
+
   const fmsOn = isModuleEnabled("FMS_ENGINE");
   const zone2Items = [
     fmsOn ? "fms-perf" : null,
@@ -232,7 +302,6 @@ const AdminDashboard = () => {
     "active-users",
   ].filter(Boolean);
 
-  // ── Zone 3: leaderboard items (Top FMS conditional) ─────────────────────
   const zone3Items = [
     "top-performers",
     fmsOn ? "top-fms" : null,
@@ -243,6 +312,7 @@ const AdminDashboard = () => {
     dynamicStats.totalTasks > 0
       ? (dynamicStats.overdueTasks / dynamicStats.totalTasks) * 100
       : 0;
+
   return (
     <div className="min-h-screen bg-gray-50 p-4">
       {/* ── Page header ──────────────────────────────────────────────────── */}
@@ -251,6 +321,12 @@ const AdminDashboard = () => {
           <span className="text-md">Dashboard</span>
           <ChevronRight className="w-5 h-5" />
           <span className="text-gray-900 font-medium text-md">Dashboard</span>
+          {dashboardLoading && (
+            <span className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-600">
+              <RefreshCcw className="h-3 w-3 animate-spin" />
+              Loading data...
+            </span>
+          )}
         </div>
         <TimeFilterButtons
           filterType={filterType}
@@ -260,23 +336,6 @@ const AdminDashboard = () => {
 
       {/* Alert row */}
       <div className="grid grid-cols-1 md:grid-cols-1 gap-4 mb-4">
-        {/* <div className="rounded-lg p-4 bg-amber-50 border border-amber-200">
-          <div className="flex gap-3 items-center">
-            <div className="p-2 bg-amber-100 rounded-md">
-              <Zap className="text-amber-600" size={20} />
-            </div>
-            <div>
-              <p className="text-md text-gray-600 font-medium">
-                Active Escalations
-              </p>
-              <p className="text-xl font-bold text-amber-600">N/A</p>
-            </div>
-          </div>
-          <div className="mt-1 w-full bg-amber-200 rounded-full h-1">
-            <div className="bg-amber-500 h-1 rounded-full w-0" />
-          </div>
-        </div> */}
-
         <div
           className="rounded-lg p-4 bg-red-50 border border-red-200 cursor-pointer"
           onClick={() =>
@@ -295,68 +354,91 @@ const AdminDashboard = () => {
               <p className="text-md text-gray-600 font-medium">
                 Total Overdue Tasks
               </p>
-              <p className="text-xl font-bold text-red-600">
-                {dynamicStats.overdueTasks}
-              </p>
+              {dashboardLoading ? (
+                <div className="mt-1 h-6 w-14 rounded-md bg-red-200/80 animate-pulse" />
+              ) : (
+                <p className="text-xl font-bold text-red-600">
+                  {dynamicStats.overdueTasks}
+                </p>
+              )}
             </div>
           </div>
-          <div className="mt-1 w-full bg-red-200 rounded-full h-1">
-            <div
-              className="bg-red-500 h-1 rounded-full"
-              style={{ width: `${Math.min(overduePercentage, 100)}%` }}
-            />
+          <div className="mt-1 w-full bg-red-200 rounded-full h-1 overflow-hidden">
+            {dashboardLoading ? (
+              <div className="bg-red-400/70 h-1 rounded-full w-1/3 animate-pulse" />
+            ) : (
+              <div
+                className="bg-red-500 h-1 rounded-full transition-all duration-500"
+                style={{ width: `${Math.min(overduePercentage, 100)}%` }}
+              />
+            )}
           </div>
         </div>
       </div>
 
-      {/* Stats row — always 4 cols on large screens */}
+      {/* Stats row */}
       <div
         className={`grid grid-cols-1 md:grid-cols-2 ${
-          fmsOn && isAdminRole ? "lg:grid-cols-5" : "lg:grid-cols-4"
+          fmsOn && isAdminOrOwner ? "lg:grid-cols-5" : "lg:grid-cols-4"
         } gap-4`}
       >
-        {" "}
-        <StatCard
-          title="Total Tasks"
-          value={dynamicStats.totalTasks}
-          icon={ClipboardList}
-          color="blue"
-          path={redirectPath}
-          source="total"
-        />
-        <StatCard
-          title="Completed Tasks"
-          value={dynamicStats.completedTasks}
-          icon={CheckCircle}
-          color="green"
-          path={redirectPath}
-          source="completed"
-        />
-        <StatCard
-          title="Pending Tasks"
-          value={dynamicStats.pendingTasks}
-          icon={Clock}
-          color="yellow"
-          path={redirectPath}
-          source="pending"
-        />
-        <StatCard
-          title="Today's Tasks"
-          value={dynamicStats.todaysTasks}
-          icon={CalendarCheck2}
-          color="purple"
-          path={redirectPath}
-        />
-        {fmsOn && isAdminRole && (
-          <StatCard
-            title="Ongoing FMS"
-            value={fmsCounts.ongoing}
-            icon={Settings}
-            color="yellow"
-            path={"/fms-engine/upcoming"}
-            source="ongoing"
-          />
+        {dashboardLoading ? (
+          <>
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </>
+        ) : (
+          <>
+            <StatCard
+              title="Total Tasks"
+              value={dynamicStats.totalTasks}
+              icon={ClipboardList}
+              color="blue"
+              path={redirectPath}
+              source="total"
+            />
+            <StatCard
+              title="Completed Tasks"
+              value={dynamicStats.completedTasks}
+              icon={CheckCircle}
+              color="green"
+              path={redirectPath}
+              source="completed"
+            />
+            <StatCard
+              title="Pending Tasks"
+              value={dynamicStats.pendingTasks}
+              icon={Clock}
+              color="yellow"
+              path={redirectPath}
+              source="pending"
+            />
+            <StatCard
+              title="Today's Tasks"
+              value={dynamicStats.todaysTasks}
+              icon={CalendarCheck2}
+              color="purple"
+              path={redirectPath}
+            />
+          </>
         )}
+
+        {fmsOn &&
+          isAdminOrOwner &&
+          (fmsLoading ? (
+            <StatCardSkeleton />
+          ) : (
+            <StatCard
+              title="Ongoing FMS"
+              value={fmsCounts.ongoing}
+              icon={Settings}
+              color="yellow"
+              path={"/fms-engine/upcoming"}
+              source="ongoing"
+            />
+          ))}
       </div>
 
       <div
@@ -388,11 +470,15 @@ const AdminDashboard = () => {
                 Your Performance
               </h2>
             </div>
-            <ChartPieDonutText record={allTaskForDashboard} />
+            {dashboardLoading ? (
+              <DonutChartSkeleton />
+            ) : (
+              <ChartPieDonutText record={allTaskForDashboard} />
+            )}
           </div>
         </div>
 
-        {/* Upcoming deadlines — always 2-col inner grid */}
+        {/* Upcoming deadlines */}
         <Card className="h-[550px] border-0 bg-white/80 backdrop-blur-sm shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden">
           <div className="flex h-full flex-col p-5">
             {/* Header */}
@@ -413,14 +499,25 @@ const AdminDashboard = () => {
                 </div>
               </div>
 
-              <div className="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-600">
-                {sortedUpcoming.length}
-              </div>
+              {dashboardLoading ? (
+                <div className="h-6 w-9 rounded-full bg-red-100 animate-pulse" />
+              ) : (
+                <div className="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-600">
+                  {sortedUpcoming.length}
+                </div>
+              )}
             </div>
 
             {/* Content */}
             <div className="flex-1 overflow-y-auto pr-1 space-y-3 custom-scrollbar">
-              {sortedUpcoming.length === 0 ? (
+              {dashboardLoading ? (
+                <>
+                  <DeadlineItemSkeleton />
+                  <DeadlineItemSkeleton />
+                  <DeadlineItemSkeleton />
+                  <DeadlineItemSkeleton />
+                </>
+              ) : sortedUpcoming.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center text-center">
                   <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gray-100">
                     <Calendar className="h-6 w-6 text-gray-400" />
@@ -494,7 +591,7 @@ const AdminDashboard = () => {
       </div>
 
       {/* ── Description dialog — unchanged ─────────────────────────────── */}
-      <Dialog
+      {/* <Dialog
         open={isDescriptionDialogOpen}
         onOpenChange={setIsDescriptionDialogOpen}
       >
@@ -511,7 +608,13 @@ const AdminDashboard = () => {
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
+      </Dialog> */}
+      <DescriptionDialog
+        open={isDescriptionDialogOpen}
+        onOpenChange={setIsDescriptionDialogOpen}
+        description={fullDescription}
+        title="Task Description" // Optional (default: "Description")
+      />
     </div>
   );
 };

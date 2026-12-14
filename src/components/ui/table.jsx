@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 import {
   GripVertical,
   ArrowUpDown,
@@ -6,10 +7,37 @@ import {
   ArrowDown,
   Pin,
   PinOff,
+  Settings2,
+  Check,
+  RotateCcw,
+  Loader2,
+  Inbox,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 const TableDragContext = React.createContext(null);
+
+// Helper to extract readable column label from TableHead props/children
+function extractHeadLabel(cell, fallbackIdx) {
+  if (!cell || !cell.props) return `Column ${fallbackIdx + 1}`;
+  if (cell.props.columnLabel) return String(cell.props.columnLabel).trim();
+
+  const extractText = (node) => {
+    if (typeof node === "string" || typeof node === "number") {
+      return String(node);
+    }
+    if (Array.isArray(node)) {
+      return node.map(extractText).join(" ").trim();
+    }
+    if (React.isValidElement(node) && node.props?.children) {
+      return extractText(node.props.children);
+    }
+    return "";
+  };
+
+  const text = extractText(cell.props.children).trim();
+  return text || `Column ${fallbackIdx + 1}`;
+}
 
 function Table({
   className,
@@ -17,14 +45,26 @@ function Table({
   movable = true,
   stickyActions = true,
   allowPinning = true,
+  showColumnSettings = true,
+  isLoading = false,
+  loadingText = "Loading records...",
+  emptyMessage = "No records found",
   sortConfig,
   onSort,
   ...props
 }) {
   const containerRef = React.useRef(null);
+  const settingsBtnRef = React.useRef(null);
+  const settingsMenuRef = React.useRef(null);
   const headerRefs = React.useRef({});
   const [colWidths, setColWidths] = React.useState({});
   const [actionColIdx, setActionColIdx] = React.useState(null);
+  const [colMeta, setColMeta] = React.useState({});
+  const [totalColumnCount, setTotalColumnCount] = React.useState(0);
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [menuCoords, setMenuCoords] = React.useState({ top: 0, left: 0 });
+  const [menuDragOrigIdx, setMenuDragOrigIdx] = React.useState(null);
+  const [menuDragOverOrigIdx, setMenuDragOverOrigIdx] = React.useState(null);
   const [scrollState, setScrollState] = React.useState({
     canScrollLeft: false,
     canScrollRight: false,
@@ -52,8 +92,34 @@ function Table({
     }
   });
 
+  // Saved hidden columns: { [originalColIdx]: true }
+  const [hiddenCols, setHiddenCols] = React.useState(() => {
+    if (!storageKey) return {};
+    try {
+      const saved = localStorage.getItem(`table_col_hidden_${storageKey}`);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
   // Prop-level default pins reported by TableHead: { [originalColIdx]: "left" | "right" }
   const [defaultPins, setDefaultPins] = React.useState({});
+
+  // Register ALL columns (both visible & hidden) from header row so reload never drops hidden columns
+  const syncAllHeaderColumns = React.useCallback((allLabelsMap) => {
+    setColMeta((prev) => {
+      const prevKeys = Object.keys(prev);
+      const nextKeys = Object.keys(allLabelsMap);
+      if (
+        prevKeys.length === nextKeys.length &&
+        nextKeys.every((k) => prev[k] === allLabelsMap[k])
+      ) {
+        return prev;
+      }
+      return allLabelsMap;
+    });
+  }, []);
 
   const registerDefaultPin = React.useCallback((origIdx, side) => {
     setDefaultPins((prev) => {
@@ -68,6 +134,71 @@ function Table({
   const registerActionColumn = React.useCallback((origIdx) => {
     setActionColIdx((prev) => (prev === origIdx ? prev : origIdx));
   }, []);
+
+  const toggleColumnVisibility = React.useCallback(
+    (origIdx) => {
+      setHiddenCols((prev) => {
+        const totalRegistered = Object.keys(colMeta).length;
+        const currentlyHiddenCount = Object.values(prev).filter(Boolean).length;
+        const isCurrentlyHidden = Boolean(prev[origIdx]);
+
+        // Prevent hiding the last remaining visible column
+        if (
+          !isCurrentlyHidden &&
+          totalRegistered > 0 &&
+          totalRegistered - currentlyHiddenCount <= 1
+        ) {
+          return prev;
+        }
+
+        const next = { ...prev };
+        if (isCurrentlyHidden) {
+          delete next[origIdx];
+        } else {
+          next[origIdx] = true;
+        }
+
+        if (storageKey) {
+          try {
+            localStorage.setItem(
+              `table_col_hidden_${storageKey}`,
+              JSON.stringify(next),
+            );
+          } catch {
+            // ignore storage errors
+          }
+        }
+        return next;
+      });
+    },
+    [storageKey, colMeta],
+  );
+
+  const showAllColumns = React.useCallback(() => {
+    setHiddenCols({});
+    if (storageKey) {
+      try {
+        localStorage.removeItem(`table_col_hidden_${storageKey}`);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [storageKey]);
+
+  const resetTableLayout = React.useCallback(() => {
+    setHiddenCols({});
+    setPinnedCols({});
+    setColumnOrder(null);
+    if (storageKey) {
+      try {
+        localStorage.removeItem(`table_col_hidden_${storageKey}`);
+        localStorage.removeItem(`table_col_pins_${storageKey}`);
+        localStorage.removeItem(`table_col_order_${storageKey}`);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [storageKey]);
 
   const togglePinColumn = React.useCallback(
     (origIdx, side) => {
@@ -95,7 +226,7 @@ function Table({
     [storageKey, defaultPins],
   );
 
-  // Effective pin state per original column index (shared identically between TableHead & TableCell)
+  // Effective pin state per original column index
   const getEffectivePin = React.useCallback(
     (origIdx, totalCols, isActionsCol = false) => {
       if (Object.prototype.hasOwnProperty.call(pinnedCols, origIdx)) {
@@ -163,16 +294,58 @@ function Table({
       window.removeEventListener("resize", updateScrollAndWidths);
       if (observer) observer.disconnect();
     };
-  }, [updateScrollAndWidths]);
+  }, [updateScrollAndWidths, hiddenCols]);
 
-  const reorderColumns = React.useCallback(
-    (fromIdx, toIdx, totalCols) => {
+  const updateMenuPosition = React.useCallback(() => {
+    if (!settingsBtnRef.current) return;
+    const rect = settingsBtnRef.current.getBoundingClientRect();
+    const menuWidth = 256;
+    const left = Math.min(
+      Math.max(12, rect.right - menuWidth),
+      window.innerWidth - menuWidth - 12,
+    );
+    const top = rect.bottom + 6;
+    setMenuCoords({ top, left });
+  }, []);
+
+  React.useEffect(() => {
+    if (!settingsOpen) return;
+    updateMenuPosition();
+
+    const handleClickOutside = (e) => {
       if (
-        fromIdx === null ||
-        toIdx === null ||
-        fromIdx === toIdx ||
-        fromIdx < 0 ||
-        toIdx < 0
+        settingsMenuRef.current?.contains(e.target) ||
+        settingsBtnRef.current?.contains(e.target)
+      ) {
+        return;
+      }
+      setSettingsOpen(false);
+    };
+    const handleEsc = (e) => {
+      if (e.key === "Escape") setSettingsOpen(false);
+    };
+
+    window.addEventListener("resize", updateMenuPosition);
+    window.addEventListener("scroll", updateMenuPosition, true);
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      window.removeEventListener("resize", updateMenuPosition);
+      window.removeEventListener("scroll", updateMenuPosition, true);
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [settingsOpen, updateMenuPosition]);
+
+  // Reorder by original column indices (used by Settings Popover drag-and-drop)
+  const reorderByOrigIndex = React.useCallback(
+    (fromOrigIdx, toOrigIdx, totalCols) => {
+      if (
+        fromOrigIdx === null ||
+        toOrigIdx === null ||
+        fromOrigIdx === toOrigIdx ||
+        fromOrigIdx < 0 ||
+        toOrigIdx < 0
       ) {
         return;
       }
@@ -183,8 +356,12 @@ function Table({
             ? [...prev]
             : Array.from({ length: totalCols }, (_, i) => i);
 
-        const [moved] = currentOrder.splice(fromIdx, 1);
-        currentOrder.splice(toIdx, 0, moved);
+        const fromPos = currentOrder.indexOf(fromOrigIdx);
+        const toPos = currentOrder.indexOf(toOrigIdx);
+        if (fromPos === -1 || toPos === -1) return currentOrder;
+
+        const [moved] = currentOrder.splice(fromPos, 1);
+        currentOrder.splice(toPos, 0, moved);
 
         if (storageKey) {
           try {
@@ -202,16 +379,103 @@ function Table({
     [storageKey],
   );
 
+  // Reorder by visible visual indices (used by TableHead direct drag-and-drop)
+  const reorderColumns = React.useCallback(
+    (fromVisualIdx, toVisualIdx, totalCols) => {
+      if (
+        fromVisualIdx === null ||
+        toVisualIdx === null ||
+        fromVisualIdx === toVisualIdx ||
+        fromVisualIdx < 0 ||
+        toVisualIdx < 0
+      ) {
+        return;
+      }
+
+      setColumnOrder((prev) => {
+        const currentOrder =
+          prev && prev.length === totalCols
+            ? [...prev]
+            : Array.from({ length: totalCols }, (_, i) => i);
+
+        const visibleOrder = currentOrder.filter((idx) => !hiddenCols[idx]);
+        const fromOrig = visibleOrder[fromVisualIdx];
+        const toOrig = visibleOrder[toVisualIdx];
+
+        const fromPos = currentOrder.indexOf(fromOrig);
+        const toPos = currentOrder.indexOf(toOrig);
+        if (fromPos === -1 || toPos === -1) return currentOrder;
+
+        const [moved] = currentOrder.splice(fromPos, 1);
+        currentOrder.splice(toPos, 0, moved);
+
+        if (storageKey) {
+          try {
+            localStorage.setItem(
+              `table_col_order_${storageKey}`,
+              JSON.stringify(currentOrder),
+            );
+          } catch {
+            // ignore storage errors
+          }
+        }
+        return currentOrder;
+      });
+    },
+    [storageKey, hiddenCols],
+  );
+
+  // Order registered entries according to live columnOrder so popover reflects & controls table position
+  const registeredEntries = React.useMemo(() => {
+    const entries = Object.entries(colMeta).map(([idx, label]) => ({
+      origIdx: Number(idx),
+      label,
+    }));
+
+    if (columnOrder && columnOrder.length === entries.length) {
+      const orderMap = new Map(columnOrder.map((orig, pos) => [orig, pos]));
+      return entries.sort(
+        (a, b) =>
+          (orderMap.get(a.origIdx) ?? a.origIdx) -
+          (orderMap.get(b.origIdx) ?? b.origIdx),
+      );
+    }
+
+    return entries.sort((a, b) => a.origIdx - b.origIdx);
+  }, [colMeta, columnOrder]);
+
+  const hiddenCount = React.useMemo(
+    () => registeredEntries.filter((c) => hiddenCols[c.origIdx]).length,
+    [registeredEntries, hiddenCols],
+  );
+
+  const visibleColSpan = Math.max(
+    1,
+    (totalColumnCount || registeredEntries.length || 1) - hiddenCount,
+  );
+
   return (
     <TableDragContext.Provider
       value={{
         movable,
         allowPinning,
         stickyActions,
+        showColumnSettings,
+        isLoading,
+        loadingText,
+        emptyMessage,
+        visibleColSpan,
+        setTotalColumnCount,
+        settingsOpen,
+        setSettingsOpen,
+        settingsBtnRef,
+        hiddenCount,
         headerRefs,
         colWidths,
         scrollState,
         columnOrder,
+        hiddenCols,
+        syncAllHeaderColumns,
         getEffectivePin,
         registerDefaultPin,
         registerActionColumn,
@@ -228,17 +492,174 @@ function Table({
       <div
         ref={containerRef}
         data-slot="table-container"
-        className="relative w-full overflow-x-auto"
+        className="relative w-full overflow-x-auto rounded-xl border border-slate-200/90 bg-white shadow-2xs"
       >
         <table
           data-slot="table"
           className={cn(
-            "w-full caption-bottom text-sm border-separate border-spacing-0",
+            "w-full caption-bottom text-xs border-separate border-spacing-0",
             className,
           )}
           {...props}
         />
       </div>
+
+      {/* Portal Column Visibility + Drag Reorder Menu */}
+      {showColumnSettings &&
+        settingsOpen &&
+        registeredEntries.length > 0 &&
+        createPortal(
+          <div
+            ref={settingsMenuRef}
+            style={{
+              position: "fixed",
+              top: `${menuCoords.top}px`,
+              left: `${menuCoords.left}px`,
+              width: "256px",
+              zIndex: 1200,
+            }}
+            className="rounded-xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-900/10 overflow-hidden"
+          >
+            <div className="flex items-center justify-between px-3 py-2 bg-slate-900 text-slate-100">
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-wider block leading-tight">
+                  Columns ({registeredEntries.length - hiddenCount}/
+                  {registeredEntries.length})
+                </span>
+                {movable && (
+                  <span className="text-[10px] text-slate-400">
+                    Drag to reorder • Check to show
+                  </span>
+                )}
+              </div>
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  onClick={showAllColumns}
+                  className="text-[11px] font-semibold text-indigo-300 hover:text-white cursor-pointer"
+                >
+                  Show all
+                </button>
+              )}
+            </div>
+
+            <div className="max-h-64 overflow-y-auto p-1.5 space-y-0.5">
+              {registeredEntries.map(({ origIdx, label }) => {
+                const isHidden = Boolean(hiddenCols[origIdx]);
+                const isChecked = !isHidden;
+                const isLastVisible =
+                  isChecked && registeredEntries.length - hiddenCount <= 1;
+                const isDraggingItem = menuDragOrigIdx === origIdx;
+                const isDragOverItem =
+                  menuDragOverOrigIdx === origIdx &&
+                  menuDragOrigIdx !== null &&
+                  menuDragOrigIdx !== origIdx;
+
+                return (
+                  <div
+                    key={origIdx}
+                    draggable={movable}
+                    onDragStart={(e) => {
+                      if (!movable) return;
+                      setMenuDragOrigIdx(origIdx);
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", String(origIdx));
+                    }}
+                    onDragOver={(e) => {
+                      if (!movable) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      if (menuDragOverOrigIdx !== origIdx) {
+                        setMenuDragOverOrigIdx(origIdx);
+                      }
+                    }}
+                    onDrop={(e) => {
+                      if (!movable) return;
+                      e.preventDefault();
+                      reorderByOrigIndex(
+                        menuDragOrigIdx,
+                        origIdx,
+                        registeredEntries.length,
+                      );
+                      setMenuDragOrigIdx(null);
+                      setMenuDragOverOrigIdx(null);
+                    }}
+                    onDragEnd={() => {
+                      setMenuDragOrigIdx(null);
+                      setMenuDragOverOrigIdx(null);
+                    }}
+                    className={cn(
+                      "w-full flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs transition-all select-none",
+                      isDraggingItem && "opacity-40 bg-indigo-50",
+                      isDragOverItem &&
+                        "border-t-2 border-t-indigo-600 bg-indigo-50/70",
+                      !isDraggingItem && "hover:bg-slate-100",
+                    )}
+                  >
+                    {movable && (
+                      <span
+                        title="Drag to reorder column"
+                        className="text-slate-400 hover:text-slate-700 cursor-grab active:cursor-grabbing shrink-0"
+                      >
+                        <GripVertical className="h-3.5 w-3.5" />
+                      </span>
+                    )}
+
+                    <label
+                      className={cn(
+                        "flex-1 min-w-0 flex items-center gap-2",
+                        isLastVisible
+                          ? "opacity-45 cursor-not-allowed"
+                          : "cursor-pointer",
+                        isChecked
+                          ? "text-slate-800 font-medium"
+                          : "text-slate-400",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        disabled={isLastVisible}
+                        onChange={() => toggleColumnVisibility(origIdx)}
+                        className="sr-only"
+                      />
+                      <span
+                        className={cn(
+                          "h-4 w-4 rounded flex items-center justify-center border transition-colors shrink-0",
+                          isChecked
+                            ? "bg-indigo-600 border-indigo-600 text-white"
+                            : "bg-white border-slate-300 text-transparent",
+                        )}
+                      >
+                        <Check className="h-3 w-3 stroke-[3]" />
+                      </span>
+                      <span className="truncate">{label}</span>
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="px-3 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={resetTableLayout}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Reset layout
+              </button>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
     </TableDragContext.Provider>
   );
 }
@@ -247,19 +668,77 @@ function TableHeader({ className, ...props }) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b", className)}
+      className={cn("bg-slate-900 text-slate-100 [&_tr]:border-b-0", className)}
       {...props}
     />
   );
 }
 
-function TableBody({ className, ...props }) {
+function TableBody({
+  className,
+  children,
+  isLoading: bodyIsLoading,
+  loadingText: bodyLoadingText,
+  emptyMessage: bodyEmptyMessage,
+  ...props
+}) {
+  const ctx = React.useContext(TableDragContext);
+  const loading = bodyIsLoading ?? ctx?.isLoading ?? false;
+  const loaderLabel =
+    bodyLoadingText ?? ctx?.loadingText ?? "Loading records...";
+  const emptyText = bodyEmptyMessage ?? ctx?.emptyMessage ?? "No records found";
+  const colSpan = ctx?.visibleColSpan || 1;
+
+  const hasRows = React.useMemo(() => {
+    let count = 0;
+    const walk = (node) => {
+      React.Children.forEach(node, (child) => {
+        if (!child) return;
+        if (child.type === React.Fragment || Array.isArray(child)) {
+          walk(child.props?.children ?? child);
+        } else if (React.isValidElement(child)) {
+          count += 1;
+        }
+      });
+    };
+    walk(children);
+    return count > 0;
+  }, [children]);
+
   return (
     <tbody
       data-slot="table-body"
       className={cn("[&_tr:last-child>td]:border-b-0", className)}
       {...props}
-    />
+    >
+      {loading ? (
+        <tr>
+          <td
+            colSpan={colSpan}
+            className="px-4 py-8 text-center text-xs text-slate-500 bg-white"
+          >
+            <div className="inline-flex items-center justify-center gap-2">
+              <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+              <span className="font-medium text-slate-600">{loaderLabel}</span>
+            </div>
+          </td>
+        </tr>
+      ) : hasRows ? (
+        children
+      ) : (
+        <tr>
+          <td
+            colSpan={colSpan}
+            className="px-4 py-8 text-center text-xs text-slate-500 bg-white"
+          >
+            <div className="inline-flex flex-col items-center justify-center gap-1.5">
+              <Inbox className="h-5 w-5 text-slate-300" />
+              <span className="font-medium text-slate-500">{emptyText}</span>
+            </div>
+          </td>
+        </tr>
+      )}
+    </tbody>
   );
 }
 
@@ -268,7 +747,7 @@ function TableFooter({ className, ...props }) {
     <tfoot
       data-slot="table-footer"
       className={cn(
-        "bg-muted/50 border-t font-medium [&>tr]:last:border-b-0",
+        "bg-slate-50 border-t border-slate-200 font-medium text-slate-700 [&>tr]:last:border-b-0",
         className,
       )}
       {...props}
@@ -299,21 +778,55 @@ function TableRow({ className, children, ...props }) {
 
   const totalCols = cells.length;
 
+  // Detect if this row is the header row & register ALL columns even if hidden
+  const isHeaderRow = React.useMemo(
+    () =>
+      cells.some(
+        (c) => c?.type === TableHead || c?.props?.sortKey !== undefined,
+      ),
+    [cells],
+  );
+
+  React.useEffect(() => {
+    if (totalCols > 1 && ctx?.setTotalColumnCount) {
+      ctx.setTotalColumnCount((prev) =>
+        prev === totalCols ? prev : totalCols,
+      );
+    }
+    if (isHeaderRow && totalCols > 0 && ctx?.syncAllHeaderColumns) {
+      const labelsMap = {};
+      cells.forEach((cell, idx) => {
+        labelsMap[idx] = extractHeadLabel(cell, idx);
+      });
+      ctx.syncAllHeaderColumns(labelsMap);
+    }
+  }, [
+    totalCols,
+    isHeaderRow,
+    cells,
+    ctx?.setTotalColumnCount,
+    ctx?.syncAllHeaderColumns,
+  ]);
+
   const orderedCells = React.useMemo(() => {
     // 1. Base user drag order or natural order
     const baseIndices =
-      ctx?.movable &&
-      ctx?.columnOrder &&
-      ctx.columnOrder.length === totalCols
+      ctx?.movable && ctx?.columnOrder && ctx.columnOrder.length === totalCols
         ? [...ctx.columnOrder]
         : Array.from({ length: totalCols }, (_, i) => i);
+
+    // Filter out user-hidden columns (only when row has multiple columns, not a full-width colSpan row)
+    const visibleIndices =
+      totalCols > 1
+        ? baseIndices.filter((origIdx) => !ctx?.hiddenCols?.[origIdx])
+        : baseIndices;
 
     // 2. Partition into Left-Pinned -> Normal -> Right-Pinned
     const leftIndices = [];
     const middleIndices = [];
     const rightIndices = [];
 
-    baseIndices.forEach((origIdx) => {
+    visibleIndices.forEach((origIdx) => {
       const cell = cells[origIdx];
       const isActionsHeader =
         typeof cell?.props?.children === "string" &&
@@ -346,6 +859,7 @@ function TableRow({ className, children, ...props }) {
 
     const lastLeftOrigIdx = leftIndices[leftIndices.length - 1];
     const firstRightOrigIdx = rightIndices[0];
+    const lastVisibleOrigIdx = finalIndices[finalIndices.length - 1];
 
     return finalIndices.map((originalIdx, visualIdx) => {
       const pinSide = leftIndices.includes(originalIdx)
@@ -358,6 +872,8 @@ function TableRow({ className, children, ...props }) {
         "data-col-idx": visualIdx,
         "data-orig-idx": originalIdx,
         "data-total-cols": totalCols,
+        "data-is-last-visible":
+          totalCols > 1 && originalIdx === lastVisibleOrigIdx,
         "data-pin-side": pinSide,
         "data-pin-offset":
           pinSide === "left"
@@ -376,7 +892,7 @@ function TableRow({ className, children, ...props }) {
     <tr
       data-slot="table-row"
       className={cn(
-        "group/row hover:bg-muted/50 data-[state=selected]:bg-muted transition-colors",
+        "group/row bg-white even:bg-slate-50 hover:bg-slate-100 data-[state=selected]:bg-indigo-50 transition-colors",
         className,
       )}
       {...props}
@@ -391,10 +907,12 @@ function TableHead({
   children,
   sortKey,
   pin, // Optional prop: "left" | "right"
+  columnLabel, // Optional clean label for column settings menu
   style,
   "data-col-idx": colIdx,
   "data-orig-idx": origIdx,
   "data-total-cols": totalCols,
+  "data-is-last-visible": isLastVisible,
   "data-pin-side": pinSide,
   "data-pin-offset": pinOffset,
   "data-is-pin-boundary": isPinBoundary,
@@ -402,9 +920,17 @@ function TableHead({
 }) {
   const ctx = React.useContext(TableDragContext);
 
+  const extractedLabel = React.useMemo(() => {
+    if (columnLabel) return columnLabel;
+    if (typeof children === "string" || typeof children === "number") {
+      return String(children);
+    }
+    return null;
+  }, [columnLabel, children]);
+
   const isActionHeader =
-    typeof children === "string" &&
-    children.trim().toLowerCase() === "actions";
+    typeof extractedLabel === "string" &&
+    extractedLabel.trim().toLowerCase() === "actions";
 
   React.useEffect(() => {
     if (typeof origIdx === "number" && ctx?.registerDefaultPin) {
@@ -417,7 +943,13 @@ function TableHead({
     ) {
       ctx.registerActionColumn(origIdx);
     }
-  }, [origIdx, pin, isActionHeader, ctx?.registerDefaultPin, ctx?.registerActionColumn]);
+  }, [
+    origIdx,
+    pin,
+    isActionHeader,
+    ctx?.registerDefaultPin,
+    ctx?.registerActionColumn,
+  ]);
 
   const isPinned = pinSide === "left" || pinSide === "right";
   const isMovable = ctx?.movable && typeof colIdx === "number" && !isPinned;
@@ -501,103 +1033,129 @@ function TableHead({
       onDragEnd={handleDragEnd}
       style={stickyStyle}
       className={cn(
-        "relative text-foreground h-11 px-4 py-3 text-left align-middle font-semibold whitespace-nowrap select-none border-b border-gray-200 transition-all duration-200 group [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
-        (isMovable || isSortable) && "cursor-pointer",
-        activeDirection && "text-blue-700 bg-blue-50/40",
-        isDragging && "opacity-40 bg-blue-50",
-        isDragOver && "border-l-2 border-l-blue-600 bg-blue-50/60",
-        isPinned && "sticky z-20 bg-gray-100",
-        pinSide === "left" && isPinBoundary && "border-r border-gray-300",
-        pinSide === "right" && isPinBoundary && "border-l border-gray-300",
+        "relative bg-slate-900 text-slate-100 h-10 px-3 py-2 text-left align-middle text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap select-none border-b border-slate-800 transition-colors duration-150 group [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        (isMovable || isSortable) &&
+          "cursor-pointer hover:bg-slate-800 hover:text-white",
+        activeDirection && "bg-indigo-950 text-indigo-300",
+        isDragging && "opacity-50 bg-indigo-900",
+        isDragOver && "border-l-2 border-l-indigo-400 bg-slate-800",
+        isPinned && "sticky z-20 bg-slate-800",
+        pinSide === "left" && isPinBoundary && "border-r border-slate-700",
+        pinSide === "right" && isPinBoundary && "border-l border-slate-700",
         showLeftBoundaryShadow &&
-          "shadow-[10px_0_18px_-4px_rgba(15,23,42,0.16)] after:content-[''] after:absolute after:top-0 after:-right-4 after:w-4 after:h-full after:bg-gradient-to-l after:from-transparent after:to-slate-900/[0.08] after:pointer-events-none",
+          "shadow-[10px_0_18px_-4px_rgba(15,23,42,0.35)] after:content-[''] after:absolute after:top-0 after:-right-4 after:w-4 after:h-full after:bg-gradient-to-l after:from-transparent after:to-slate-950/25 after:pointer-events-none",
         showRightBoundaryShadow &&
-          "shadow-[-10px_0_18px_-4px_rgba(15,23,42,0.16)] before:content-[''] before:absolute before:top-0 before:-left-4 before:w-4 before:h-full before:bg-gradient-to-r before:from-transparent before:to-slate-900/[0.08] before:pointer-events-none",
+          "shadow-[-10px_0_18px_-4px_rgba(15,23,42,0.35)] before:content-[''] before:absolute before:top-0 before:-left-4 before:w-4 before:h-full before:bg-gradient-to-r before:from-transparent before:to-slate-950/25 before:pointer-events-none",
         className,
       )}
       {...props}
     >
       {isMovable && (
-        <GripVertical className="absolute left-0.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+        <GripVertical className="absolute left-0.5 top-1/2 -translate-y-1/2 h-3 w-3 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
       )}
 
       <div className="inline-flex items-center justify-start gap-1.5 w-full">
         <span>{children}</span>
 
         {isSortable && (
-          <span className="inline-flex items-center text-gray-400 group-hover:text-blue-600">
+          <span className="inline-flex items-center text-slate-400 group-hover:text-indigo-300">
             {activeDirection === "asc" ? (
-              <ArrowUp className="h-3.5 w-3.5 text-blue-600" />
+              <ArrowUp className="h-3 w-3 text-indigo-300" />
             ) : activeDirection === "desc" ? (
-              <ArrowDown className="h-3.5 w-3.5 text-blue-600" />
+              <ArrowDown className="h-3 w-3 text-indigo-300" />
             ) : (
-              <ArrowUpDown className="h-3.5 w-3.5 opacity-60" />
+              <ArrowUpDown className="h-3 w-3 opacity-60" />
             )}
           </span>
         )}
 
-        {/* Dynamic Pin Controls for ALL Columns (Including Actions) */}
-        {ctx?.allowPinning && typeof origIdx === "number" && (
-          <span
-            onClick={(e) => e.stopPropagation()}
-            className={cn(
-              "ml-auto inline-flex items-center gap-0.5 transition-opacity",
-              isPinned ? "opacity-100" : "opacity-0 group-hover:opacity-100",
-            )}
-          >
-            {isPinned ? (
-              <>
-                {pinSide === "right" && (
+        {/* Right-side Header Controls: Pin Buttons + Column Settings Button in Last Header */}
+        <span
+          onClick={(e) => e.stopPropagation()}
+          className="ml-auto inline-flex items-center gap-1"
+        >
+          {ctx?.allowPinning && typeof origIdx === "number" && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-0.5 transition-opacity",
+                isPinned ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+              )}
+            >
+              {isPinned ? (
+                <>
+                  {pinSide === "right" && (
+                    <button
+                      type="button"
+                      title="Move pin to left"
+                      onClick={() => ctx.togglePinColumn(origIdx, "left")}
+                      className="p-0.5 rounded hover:bg-slate-700 text-slate-300 hover:text-indigo-300"
+                    >
+                      <Pin className="h-3 w-3 -rotate-45" />
+                    </button>
+                  )}
+                  {pinSide === "left" && (
+                    <button
+                      type="button"
+                      title="Move pin to right"
+                      onClick={() => ctx.togglePinColumn(origIdx, "right")}
+                      className="p-0.5 rounded hover:bg-slate-700 text-slate-300 hover:text-indigo-300"
+                    >
+                      <Pin className="h-3 w-3 rotate-45" />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    title="Move pin to left"
+                    title="Unpin column"
+                    onClick={() => ctx.togglePinColumn(origIdx, null)}
+                    className="p-0.5 rounded hover:bg-slate-700 text-indigo-300"
+                  >
+                    <PinOff className="h-3 w-3" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    title="Pin to left"
                     onClick={() => ctx.togglePinColumn(origIdx, "left")}
-                    className="p-0.5 rounded hover:bg-gray-200 text-gray-500 hover:text-blue-600"
+                    className="px-1 py-0.5 rounded hover:bg-slate-700 text-slate-300 hover:text-indigo-300 text-[10px] font-medium flex items-center"
                   >
                     <Pin className="h-3 w-3 -rotate-45" />
                   </button>
-                )}
-                {pinSide === "left" && (
                   <button
                     type="button"
-                    title="Move pin to right"
+                    title="Pin to right"
                     onClick={() => ctx.togglePinColumn(origIdx, "right")}
-                    className="p-0.5 rounded hover:bg-gray-200 text-gray-500 hover:text-blue-600"
+                    className="px-1 py-0.5 rounded hover:bg-slate-700 text-slate-300 hover:text-indigo-300 text-[10px] font-medium flex items-center"
                   >
                     <Pin className="h-3 w-3 rotate-45" />
                   </button>
-                )}
-                <button
-                  type="button"
-                  title="Unpin column"
-                  onClick={() => ctx.togglePinColumn(origIdx, null)}
-                  className="p-0.5 rounded hover:bg-gray-200 text-blue-600"
-                >
-                  <PinOff className="h-3 w-3" />
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  title="Pin to left"
-                  onClick={() => ctx.togglePinColumn(origIdx, "left")}
-                  className="px-1 py-0.5 rounded hover:bg-gray-200 text-gray-500 hover:text-blue-600 text-[10px] font-medium flex items-center"
-                >
-                  <Pin className="h-3 w-3 -rotate-45" />
-                </button>
-                <button
-                  type="button"
-                  title="Pin to right"
-                  onClick={() => ctx.togglePinColumn(origIdx, "right")}
-                  className="px-1 py-0.5 rounded hover:bg-gray-200 text-gray-500 hover:text-blue-600 text-[10px] font-medium flex items-center"
-                >
-                  <Pin className="h-3 w-3 rotate-45" />
-                </button>
-              </>
-            )}
-          </span>
-        )}
+                </>
+              )}
+            </span>
+          )}
+
+          {/* Column Visibility & Reorder Settings Trigger inside Last Header Cell */}
+          {ctx?.showColumnSettings && isLastVisible && (
+            <button
+              ref={ctx.settingsBtnRef}
+              type="button"
+              title="Show / Hide & Reorder columns"
+              onClick={() => ctx.setSettingsOpen((prev) => !prev)}
+              className={cn(
+                "relative ml-1 p-1 rounded-md border transition-colors cursor-pointer",
+                ctx.settingsOpen || ctx.hiddenCount > 0
+                  ? "bg-indigo-600 border-indigo-500 text-white"
+                  : "bg-slate-800/90 border-slate-700 text-slate-300 hover:bg-slate-700 hover:text-white",
+              )}
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+              {ctx.hiddenCount > 0 && (
+                <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-amber-400 ring-1 ring-slate-900" />
+              )}
+            </button>
+          )}
+        </span>
       </div>
     </th>
   );
@@ -609,6 +1167,7 @@ function TableCell({
   "data-col-idx": _colIdx,
   "data-orig-idx": _origIdx,
   "data-total-cols": _totalCols,
+  "data-is-last-visible": _isLastVisible,
   "data-pin-side": pinSide,
   "data-pin-offset": pinOffset,
   "data-is-pin-boundary": isPinBoundary,
@@ -633,14 +1192,15 @@ function TableCell({
       data-slot="table-cell"
       style={stickyStyle}
       className={cn(
-        "px-4 py-3 text-left align-middle whitespace-nowrap border-b border-gray-200 transition-shadow duration-200 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
-        isPinned && "sticky z-10 bg-white group-hover/row:bg-gray-50",
-        pinSide === "left" && isPinBoundary && "border-r border-gray-300",
-        pinSide === "right" && isPinBoundary && "border-l border-gray-300",
+        "px-2.5 py-1.5 text-left align-middle text-xs leading-tight text-slate-700 whitespace-nowrap border-b border-slate-100 transition-colors duration-150 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        isPinned &&
+          "sticky z-10 bg-white group-even/row:bg-slate-50 group-hover/row:bg-slate-100",
+        pinSide === "left" && isPinBoundary && "border-r border-slate-200",
+        pinSide === "right" && isPinBoundary && "border-l border-slate-200",
         showLeftBoundaryShadow &&
-          "shadow-[10px_0_18px_-4px_rgba(15,23,42,0.14)] after:content-[''] after:absolute after:top-0 after:-right-4 after:w-4 after:h-full after:bg-gradient-to-l after:from-transparent after:to-slate-900/[0.07] after:pointer-events-none",
+          "shadow-[10px_0_18px_-4px_rgba(15,23,42,0.1)] after:content-[''] after:absolute after:top-0 after:-right-4 after:w-4 after:h-full after:bg-gradient-to-l after:from-transparent after:to-slate-900/[0.06] after:pointer-events-none",
         showRightBoundaryShadow &&
-          "shadow-[-10px_0_18px_-4px_rgba(15,23,42,0.14)] before:content-[''] before:absolute before:top-0 before:-left-4 before:w-4 before:h-full before:bg-gradient-to-r before:from-transparent before:to-slate-900/[0.07] before:pointer-events-none",
+          "shadow-[-10px_0_18px_-4px_rgba(15,23,42,0.1)] before:content-[''] before:absolute before:top-0 before:-left-4 before:w-4 before:h-full before:bg-gradient-to-r before:from-transparent before:to-slate-900/[0.06] before:pointer-events-none",
         className,
       )}
       {...props}
@@ -652,7 +1212,7 @@ function TableCaption({ className, ...props }) {
   return (
     <caption
       data-slot="table-caption"
-      className={cn("text-muted-foreground mt-4 text-sm", className)}
+      className={cn("text-muted-foreground mt-3 text-xs", className)}
       {...props}
     />
   );

@@ -79,7 +79,7 @@ const FmsTemplates = () => {
   const currentUser = useSelector((state) => state.users.currentUser);
   const role = currentUser?.role?.name;
   const { permissions, isSuper } = useSelector((state) => state.permissions);
-
+  const [loadingTemplates, setLoadingTemplates] = useState(false);
   // Destructure clean capability flags
   const { canCreate, canRead, canUpdate, canDelete } = getSubmodulePermissions(
     permissions,
@@ -314,9 +314,16 @@ const FmsTemplates = () => {
     e.target.value = null;
   };
   const getTemplates = async () => {
-    const res = await dispatch(fetchTemplates({ page, limit, role })).unwrap();
-    setFmsTemplates(res.data);
-    setPagination(res.pagination);
+    setLoadingTemplates(true);
+    try {
+      const res = await dispatch(
+        fetchTemplates({ page, limit, role }),
+      ).unwrap();
+      setFmsTemplates(res.data);
+      setPagination(res.pagination);
+    } finally {
+      setLoadingTemplates(false);
+    }
   };
   useEffect(() => {
     getTemplates();
@@ -505,46 +512,30 @@ const FmsTemplates = () => {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="pt-4">
+        <CardContent className="">
           <div className="overflow-x-auto">
             <div className="rounded-lg border border-gray-200/50 overflow-hidden shadow-sm">
-              <Table storageKey="fms-templates-table">
+              <Table
+                storageKey="fms-templates-table"
+                isLoading={loadingTemplates}
+                loadingText="Loading FMS templates..."
+                emptyMessage="No templates found."
+              >
                 <TableHeader className="bg-gray-50">
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="font-semibold text-sm p-3">
-                      FMS ID
-                    </TableHead>
-                    <TableHead className="font-semibold text-sm p-3">
-                      TEMPLATE NAME
-                    </TableHead>
-                    <TableHead className="font-semibold text-sm p-3">
-                      DESCRIPTION
-                    </TableHead>
-                    <TableHead className="font-semibold text-sm p-3">
-                      FMS DURATION
-                    </TableHead>
-                    <TableHead className="font-semibold text-sm p-3">
-                      TASKS
-                    </TableHead>
-                    <TableHead className="font-semibold text-sm p-3">
-                      CREATED BY
-                    </TableHead>
-                    {/* 🟢 NEW COLUMN HEADER */}
-                    <TableHead className="font-semibold text-sm p-3">
-                      LINKED WITH FORM
-                    </TableHead>
-                    <TableHead className="font-semibold text-sm p-3">
-                      LAUNCHED
-                    </TableHead>
-                    {(canUpdate || canDelete) && (
-                      <TableHead className="font-semibold text-sm p-3">
-                        ACTIONS
-                      </TableHead>
-                    )}
+                    <TableHead>FMS Id</TableHead>
+                    <TableHead>Template Name</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead>FMS Duration</TableHead>
+                    <TableHead>Tasks</TableHead>
+                    <TableHead>Created By</TableHead>
+                    <TableHead>Linked With Form</TableHead>
+                    <TableHead>Launched</TableHead>
+                    {(canUpdate || canDelete) && <TableHead>Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {Array.isArray(fmsTemplates) && fmsTemplates.length > 0 ? (
+                  {Array.isArray(fmsTemplates) &&
                     fmsTemplates.map((template) => (
                       <TableRow
                         key={template.id || template._id}
@@ -577,7 +568,6 @@ const FmsTemplates = () => {
                           {template.user?.name || "—"}
                         </TableCell>
 
-                        {/* 🟢 NEW CELL: LINKED WITH FORM BADGE */}
                         <TableCell className="p-3 text-sm">
                           <span
                             className={cn(
@@ -591,7 +581,6 @@ const FmsTemplates = () => {
                           </span>
                         </TableCell>
 
-                        {/* 🟢 UPDATED CELL: DYNAMIC LAUNCHED STATUS LABEL */}
                         <TableCell className="p-3 text-sm">
                           <div className="flex items-center gap-2">
                             <span
@@ -617,7 +606,6 @@ const FmsTemplates = () => {
                           <TableCell className="p-3">
                             <div className="flex gap-2">
                               <div className="flex items-center gap-2">
-                                {/* Eye (View) Icon — Always Visible */}
                                 <Link
                                   to={`/fms-engine/view-template/${template._id}`}
                                   className="h-8 w-8 bg-green-100 text-green-600 rounded-md flex items-center justify-center hover:bg-green-200 transition-colors duration-200"
@@ -626,7 +614,6 @@ const FmsTemplates = () => {
                                   <Eye className="h-4 w-4" />
                                 </Link>
 
-                                {/* Edit Icon — Visible to Admin */}
                                 {canUpdate && role === "Admin" && (
                                   <Link
                                     to={`/fms-engine/edit-template/${template._id}`}
@@ -664,17 +651,7 @@ const FmsTemplates = () => {
                           </TableCell>
                         )}
                       </TableRow>
-                    ))
-                  ) : (
-                    <TableRow className="hover:bg-gray-50 transition-colors duration-200">
-                      <TableCell
-                        colSpan={10} // Adjusted for 10 total columns
-                        className="p-3 text-sm text-center text-gray-500"
-                      >
-                        No templates found.
-                      </TableCell>
-                    </TableRow>
-                  )}
+                    ))}
                 </TableBody>
               </Table>
             </div>

@@ -54,7 +54,13 @@ import dayjs from "dayjs";
 import { useDebounce } from "../../lib/debounce";
 import { useSelector } from "react-redux";
 import { getSubmodulePermissions } from "../../utils/permissionUtils";
-
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
 const WorkShifts = () => {
   const [shifts, setShifts] = useState([]);
   const [paginationData, setPaginationData] = useState({});
@@ -435,108 +441,115 @@ const WorkShifts = () => {
           />
         </div>
         <div className="overflow-x-auto">
-          {status === "loading" && shifts.length === 0 ? (
-            <p>Loading shifts...</p>
-          ) : (
-            <Table storageKey="work-shifts-table">
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[200px]">SHIFT NAME</TableHead>
-                  <TableHead>START TIME</TableHead>
-                  <TableHead>END TIME</TableHead>
-                  {(canDelete || canUpdate) && (
-                    <TableHead className="text-right">ACTIONS</TableHead>
-                  )}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {Array.isArray(shifts) && shifts.length > 0 ? (
-                  shifts.map((shift) => (
-                    <TableRow key={shift._id}>
-                      <TableCell className="font-medium">
-                        {shift.name}
+          <Table
+            storageKey="work-shifts-table"
+            isLoading={status === "loading"}
+            loadingText="Loading shifts..."
+            emptyMessage="No shifts found."
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead>Shift Name</TableHead>
+                <TableHead>Start Time</TableHead>
+                <TableHead>End Time</TableHead>
+                {(canDelete || canUpdate) && <TableHead>Actions</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {Array.isArray(shifts) && shifts.length > 0 ? (
+                shifts.map((shift) => (
+                  <TableRow key={shift._id}>
+                    <TableCell className="font-medium">{shift.name}</TableCell>
+                    <TableCell>{shift.startTime}</TableCell>
+                    <TableCell>{shift.endTime}</TableCell>
+                    {(canUpdate || canDelete) && (
+                      <TableCell className="flex justify-end gap-1">
+                        {canUpdate && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEditClick(shift)}
+                            className="h-8 w-8 text-muted-foreground"
+                          >
+                            <FilePenLine className="h-4 w-4" />
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDeleteShift(shift._id)}
+                            className="h-8 w-8 text-muted-foreground hover:text-red-500"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </TableCell>
-                      <TableCell>{shift.startTime}</TableCell>
-                      <TableCell>{shift.endTime}</TableCell>
-                      {(canUpdate || canDelete) && (
-                        <TableCell className="flex justify-end gap-1">
-                          {canUpdate && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleEditClick(shift)}
-                              className="h-8 w-8 text-muted-foreground"
-                            >
-                              <FilePenLine className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {canDelete && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleDeleteShift(shift._id)}
-                              className="h-8 w-8 text-muted-foreground hover:text-red-500"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-center py-4">
-                      No work shifts found.
-                    </TableCell>
+                    )}
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          )}
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={4} className="text-center py-4">
+                    No work shifts found.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
         </div>
       </CardContent>
       {shifts.length > 0 && (
-        <CardFooter className="flex flex-col md:flex-row justify-between items-center mt-6 gap-4 border-t pt-6">
+        <CardFooter className="flex flex-col md:flex-row justify-between items-center mt-4 gap-4 border-t pt-4 px-2">
           <div className="flex items-center gap-2">
-            <span className="text-sm text-gray-600">Rows per page:</span>
-            <select
-              value={limit}
-              onChange={(e) => {
-                setLimit(Number(e.target.value));
+            <span className="text-sm text-gray-600 whitespace-nowrap">
+              Rows per page:
+            </span>
+            <Select
+              value={String(limit)}
+              onValueChange={(val) => {
+                setLimit(Number(val));
                 setPage(1);
               }}
-              className="border border-gray-300 rounded px-3 py-1 text-sm"
               disabled={status === "loading"}
             >
-              <option value={5}>5</option>
-              <option value={10}>10</option>
-              <option value={20}>20</option>
-            </select>
+              <SelectTrigger className="w-[72px] h-8 bg-white">
+                <SelectValue placeholder={limit} />
+              </SelectTrigger>
+              <SelectContent position="popper" side="top" sideOffset={4}>
+                <SelectItem value="5">5</SelectItem>
+                <SelectItem value="10">10</SelectItem>
+                <SelectItem value="20">20</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
+
           <div className="flex items-center gap-2">
-            <Button
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page === 1 || status === "loading"}
-              variant="outline"
-            >
-              Previous
-            </Button>
-            <span className="text-sm text-gray-700 font-medium">
+            <span className="text-sm text-gray-700 font-medium mr-2">
               Page <span className="font-bold">{page}</span> of{" "}
               <span className="font-bold">{totalPages || 1}</span>
             </span>
             <Button
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page === 1 || status === "loading"}
+              variant="outline"
+              size="sm"
+              className="h-8"
+            >
+              Previous
+            </Button>
+            <Button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page === totalPages || status === "loading"}
               variant="outline"
+              size="sm"
+              className="h-8"
             >
               Next
             </Button>
           </div>
         </CardFooter>
       )}
-
       {/* --- Bulk Upload Dialog --- */}
       <Dialog
         open={isBulkUploadOpen}

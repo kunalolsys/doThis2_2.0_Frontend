@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { Filter, Plus, X, RotateCcw, Check } from "lucide-react";
+import { SlidersHorizontal, Plus, X, RotateCcw, Check } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
@@ -194,13 +194,13 @@ const TableColumnFilter = ({
         type="button"
         variant="outline"
         onClick={() => setOpen((prev) => !prev)}
-        className={`h-9 gap-2 cursor-pointer transition-colors ${
+        className={`h-9 px-3.5 rounded-lg gap-2 cursor-pointer transition-all shadow-2xs ${
           open || activeFilters.length > 0
-            ? "bg-blue-50/70 border-blue-300 text-blue-700 hover:bg-blue-50"
-            : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+            ? "bg-blue-50/80 border-blue-300 text-blue-700 hover:bg-blue-50"
+            : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
         }`}
       >
-        <Filter className="h-4 w-4 text-blue-600" />
+        <SlidersHorizontal className="h-3.5 w-3.5 text-blue-600" />
         <span className="font-medium text-sm">Column Filter</span>
         {activeFilters.length > 0 && (
           <Badge className="ml-0.5 bg-blue-600 text-white px-1.5 py-0 text-[11px] rounded-full">
@@ -214,22 +214,22 @@ const TableColumnFilter = ({
         <Badge
           key={f.id}
           variant="secondary"
-          className="flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 text-blue-800 border border-blue-200 text-xs rounded-md"
+          className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 text-slate-700 border border-slate-200 text-xs rounded-lg shadow-2xs"
         >
-          <span className="font-semibold">{f.label}</span>
-          <span className="text-blue-500">({f.operator})</span>
-          <span>: {f.displayValue}</span>
+          <span className="font-semibold text-slate-800">{f.label}</span>
+          <span className="text-slate-400">{f.operator}</span>
+          <span className="font-medium text-blue-700">{f.displayValue}</span>
           <button
             type="button"
             onClick={() => handleRemoveChip(f.key)}
-            className="hover:text-red-600 ml-1 cursor-pointer"
+            className="text-slate-400 hover:text-red-600 ml-1 cursor-pointer transition-colors"
           >
             <X className="h-3 w-3" />
           </button>
         </Badge>
       ))}
 
-      {/* Portal Filter Panel (Renders in document.body so Card overflow-hidden never clips it) */}
+      {/* Portal Filter Panel */}
       {open &&
         createPortal(
           <div
@@ -240,30 +240,34 @@ const TableColumnFilter = ({
               width: `${coords.width}px`,
               zIndex: 1100,
             }}
-            className="rounded-xl border border-gray-200 bg-white p-4 shadow-2xl"
+            className="rounded-xl border border-slate-200 bg-white shadow-[0_18px_40px_-12px_rgba(15,23,42,0.18)] overflow-hidden"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-gray-100 pb-2.5 mb-3">
-              <div>
-                <h4 className="text-sm font-semibold text-gray-800">
-                  Filter Table Columns
-                </h4>
-                <p className="text-xs text-gray-500">
-                  Select column, condition, and value to filter records from
-                  server
-                </p>
+            <div className="flex items-center justify-between px-4 py-3 bg-slate-50/70 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-semibold text-slate-800 leading-tight">
+                    Filter Table Columns
+                  </h4>
+                  <p className="text-[11px] text-slate-500">
+                    Select column, condition, and value to filter records
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="p-1 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-100 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Filter Rows */}
-            <div className="space-y-2 max-h-[210px] overflow-y-auto pr-1">
+            <div className="p-4 space-y-2.5 max-h-[230px] overflow-y-auto">
               {draftRows.map((row) => {
                 const col =
                   columns.find((c) => c.key === row.key) || columns[0] || {};
@@ -274,7 +278,7 @@ const TableColumnFilter = ({
                 return (
                   <div
                     key={row.id}
-                    className="grid grid-cols-12 gap-2 items-center bg-gray-50/80 p-2 rounded-lg border border-gray-100"
+                    className="grid grid-cols-12 gap-2 items-center bg-slate-50/60 p-2 rounded-lg border border-slate-200/70"
                   >
                     {/* Column Select */}
                     <div className="col-span-4">
@@ -282,12 +286,16 @@ const TableColumnFilter = ({
                         value={row.key}
                         onValueChange={(val) => updateRow(row.id, { key: val })}
                       >
-                        <SelectTrigger className="w-full h-9 bg-white text-xs">
+                        <SelectTrigger className="w-full h-8.5 bg-white border-slate-200 text-xs font-medium text-slate-700 rounded-md">
                           <SelectValue placeholder="Column" />
                         </SelectTrigger>
                         <SelectContent className="z-[9999]">
                           {columns.map((c) => (
-                            <SelectItem key={c.key} value={c.key}>
+                            <SelectItem
+                              key={c.key}
+                              value={c.key}
+                              className="text-xs"
+                            >
                               {c.label}
                             </SelectItem>
                           ))}
@@ -303,12 +311,16 @@ const TableColumnFilter = ({
                           updateRow(row.id, { operator: val })
                         }
                       >
-                        <SelectTrigger className="w-full h-9 bg-white text-xs">
+                        <SelectTrigger className="w-full h-8.5 bg-white border-slate-200 text-xs text-slate-600 rounded-md">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent className="z-[9999]">
                           {operators.map((op) => (
-                            <SelectItem key={op.value} value={op.value}>
+                            <SelectItem
+                              key={op.value}
+                              value={op.value}
+                              className="text-xs"
+                            >
                               {op.label}
                             </SelectItem>
                           ))}
@@ -325,12 +337,16 @@ const TableColumnFilter = ({
                             updateRow(row.id, { value: val })
                           }
                         >
-                          <SelectTrigger className="w-full h-9 bg-white text-xs">
+                          <SelectTrigger className="w-full h-8.5 bg-white border-slate-200 text-xs text-slate-700 rounded-md">
                             <SelectValue placeholder={`Select ${col.label}`} />
                           </SelectTrigger>
                           <SelectContent className="z-[9999]">
                             {(col.options || []).map((opt) => (
-                              <SelectItem key={opt.value} value={opt.value}>
+                              <SelectItem
+                                key={opt.value}
+                                value={opt.value}
+                                className="text-xs"
+                              >
                                 {opt.label}
                               </SelectItem>
                             ))}
@@ -339,7 +355,7 @@ const TableColumnFilter = ({
                       ) : colType === "date" ? (
                         <Input
                           type="date"
-                          className="h-9 bg-white text-xs"
+                          className="h-8.5 bg-white border-slate-200 text-xs text-slate-700 rounded-md"
                           value={row.value}
                           onChange={(e) =>
                             updateRow(row.id, { value: e.target.value })
@@ -348,7 +364,7 @@ const TableColumnFilter = ({
                       ) : (
                         <Input
                           placeholder={`Enter ${col.label}...`}
-                          className="h-9 bg-white text-xs"
+                          className="h-8.5 bg-white border-slate-200 text-xs text-slate-700 rounded-md"
                           value={row.value}
                           onChange={(e) =>
                             updateRow(row.id, { value: e.target.value })
@@ -365,10 +381,10 @@ const TableColumnFilter = ({
                       <button
                         type="button"
                         onClick={() => removeRow(row.id)}
-                        className="p-1.5 text-gray-400 hover:text-red-600 rounded-md hover:bg-red-50 cursor-pointer"
+                        className="p-1.5 text-slate-400 hover:text-red-600 rounded-md hover:bg-red-50 cursor-pointer transition-colors"
                         title="Remove condition"
                       >
-                        <X className="h-4 w-4" />
+                        <X className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>
@@ -377,13 +393,13 @@ const TableColumnFilter = ({
             </div>
 
             {/* Footer Actions */}
-            <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-100">
+            <div className="flex items-center justify-between px-4 py-3 bg-slate-50/70 border-t border-slate-100">
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={addRow}
-                className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 text-xs gap-1 cursor-pointer"
+                className="h-8 px-2.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 text-xs font-medium gap-1.5 rounded-lg cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" /> Add Condition
               </Button>
@@ -394,7 +410,7 @@ const TableColumnFilter = ({
                   variant="outline"
                   size="sm"
                   onClick={handleResetAll}
-                  className="text-xs gap-1 cursor-pointer"
+                  className="h-8 px-3 text-xs font-medium text-slate-600 border-slate-200 hover:bg-slate-100 gap-1.5 rounded-lg cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" /> Reset
                 </Button>
@@ -402,7 +418,7 @@ const TableColumnFilter = ({
                   type="button"
                   size="sm"
                   onClick={handleApply}
-                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs gap-1 cursor-pointer"
+                  className="h-8 px-3.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium gap-1.5 rounded-lg shadow-2xs cursor-pointer"
                 >
                   <Check className="h-3.5 w-3.5" /> Apply Filters
                 </Button>

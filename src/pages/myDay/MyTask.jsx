@@ -109,6 +109,7 @@ import TaskChat from "../../components/TaskChat";
 import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { FileTextOutlined } from "@ant-design/icons";
 import { getSubmodulePermissions } from "../../utils/permissionUtils";
+import DescriptionDialog from "../../components/DescriptionDialog";
 
 // --- Helper: Status Badge ---
 const getStatusBadge = (status) => {
@@ -745,92 +746,135 @@ const FilterBar = ({
   columnFilters,
   onApplyColumnFilters,
 }) => (
-  <div className="flex flex-col gap-3 mb-1 p-4 bg-gray-50 rounded-lg border">
-    <div className="flex flex-col md:flex-row gap-3">
-      <div className="relative flex-1">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+  <div className="mb-2 rounded-xl border border-slate-200/90 bg-white shadow-2xs overflow-hidden">
+    {/* Primary Controls Row */}
+    <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 p-3 bg-gradient-to-b from-slate-50/70 to-white">
+      {/* Search Input */}
+      <div className="relative flex-1 min-w-[220px]">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
         <Input
           placeholder="Search by Task ID or Title..."
-          className="pl-10 bg-white"
+          className="h-9 pl-9 pr-8 rounded-lg border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 shadow-2xs focus-visible:border-indigo-400 focus-visible:ring-2 focus-visible:ring-indigo-500/15 transition-all"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
+        {searchTerm && (
+          <button
+            type="button"
+            onClick={() => setSearchTerm("")}
+            title="Clear search"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-semibold cursor-pointer"
+          >
+            ✕
+          </button>
+        )}
       </div>
-      <div>
+
+      {/* Date Range Picker */}
+      <div className="shrink-0">
         <RangePicker
           value={dateRange}
           onChange={(dates) => setDateRange(dates)}
           format="DD MMM YYYY"
+          className="w-full lg:w-auto !rounded-lg !border-slate-200 !text-xs shadow-2xs hover:!border-slate-300"
           style={{ height: "36px" }}
         />
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-2 flex-1">
+      {/* Type & Status Dropdowns */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
         {(isDoThisEnable || isFMSEnable) &&
           !(!isDoThisEnable && isFMSEnable) && (
             <Select
               value={selectedFilterTaskType}
               onValueChange={setSelectedFilterTaskType}
             >
-              <SelectTrigger className="w-full bg-white">
+              <SelectTrigger className="h-9 w-full sm:w-[155px] rounded-lg border-slate-200 bg-white text-xs font-medium text-slate-700 shadow-2xs hover:border-slate-300 focus:ring-2 focus:ring-indigo-500/15">
                 <SelectValue placeholder="All Types" />
               </SelectTrigger>
 
               <SelectContent>
-                <SelectItem value="all">All Types</SelectItem>
+                <SelectItem value="all" className="text-xs">
+                  All Types
+                </SelectItem>
 
                 {isDoThisEnable && (
                   <>
-                    <SelectItem value="DelegationTask">Delegation</SelectItem>
-                    <SelectItem value="RecurringTask">Recurring</SelectItem>
+                    <SelectItem value="DelegationTask" className="text-xs">
+                      Delegation
+                    </SelectItem>
+                    <SelectItem value="RecurringTask" className="text-xs">
+                      Recurring
+                    </SelectItem>
                   </>
                 )}
               </SelectContent>
             </Select>
           )}
+
         <Select
           value={selectedFilterStatus}
           onValueChange={onFilterStatusChange}
         >
-          <SelectTrigger className="w-full bg-white">
+          <SelectTrigger className="h-9 w-full sm:w-[155px] rounded-lg border-slate-200 bg-white text-xs font-medium text-slate-700 shadow-2xs hover:border-slate-300 focus:ring-2 focus:ring-indigo-500/15">
             <SelectValue placeholder="All Statuses" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
-            <SelectItem value="Pending">Pending</SelectItem>
-            <SelectItem value="Completed">Completed</SelectItem>
-            <SelectItem value="Overdue">Overdue</SelectItem>
-            <SelectItem value="Delayed">Delayed</SelectItem>
-            {isFMSEnable && <SelectItem value="Stopped">Stopped</SelectItem>}
+            <SelectItem value="all" className="text-xs">
+              All Statuses
+            </SelectItem>
+            <SelectItem value="Pending" className="text-xs">
+              Pending
+            </SelectItem>
+            <SelectItem value="Completed" className="text-xs">
+              Completed
+            </SelectItem>
+            <SelectItem value="Overdue" className="text-xs">
+              Overdue
+            </SelectItem>
+            <SelectItem value="Delayed" className="text-xs">
+              Delayed
+            </SelectItem>
+            {isFMSEnable && (
+              <SelectItem value="Stopped" className="text-xs">
+                Stopped
+              </SelectItem>
+            )}
           </SelectContent>
         </Select>
       </div>
 
+      {/* Export Action */}
       {showExport && (
         <Button
-          className="bg-gray-800 hover:bg-gray-900 text-white whitespace-nowrap"
+          type="button"
+          className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold whitespace-nowrap shadow-2xs transition-colors cursor-pointer shrink-0"
           onClick={onExport}
           disabled={isExporting}
         >
           {isExporting ? (
             <>
-              <RefreshCcw className="mr-2 h-4 w-4 animate-spin" /> Exporting...
+              <RefreshCcw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              Exporting...
             </>
           ) : (
             <>
-              <Upload className="mr-2 h-4 w-4" /> Export CSV
+              <Upload className="mr-1.5 h-3.5 w-3.5" />
+              Export CSV
             </>
           )}
         </Button>
       )}
     </div>
 
-    {/* Universal Column Filter Bar */}
-    <TableColumnFilter
-      columns={taskFilterColumns}
-      activeFilters={columnFilters}
-      onApplyFilters={onApplyColumnFilters}
-    />
+    {/* Secondary Row: Smart Column Query Pills */}
+    <div className="px-3 py-2 bg-slate-50/75 border-t border-slate-100">
+      <TableColumnFilter
+        columns={taskFilterColumns}
+        activeFilters={columnFilters}
+        onApplyFilters={onApplyColumnFilters}
+      />
+    </div>
   </div>
 );
 
@@ -1495,11 +1539,11 @@ const MyTask = () => {
 
   const effectiveRole = currentUser?.role?.name || Cookies.get("role") || "";
 
-  useEffect(() => {
-    if (currentUser?._id) {
-      dispatch(fetchTaskCounts(currentUser._id));
-    }
-  }, [currentUser, dispatch, refetch]);
+  // useEffect(() => {
+  //   if (currentUser?._id) {
+  //     dispatch(fetchTaskCounts(currentUser._id));
+  //   }
+  // }, [currentUser, dispatch, refetch]);
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -1580,7 +1624,12 @@ const MyTask = () => {
     let mounted = true;
     if (currentUser?._id) {
       setIsFetching(true);
-      dispatch(getMyTaskStats({ userId: currentUser._id }));
+      dispatch(
+        getMyTaskStats({
+          userId: currentUser?._id,
+          role: currentUser?.role?.name || currentUser?.role,
+        }),
+      );
       dispatch(getFilterTasks(buildFilterPayload()))
         .catch(() => {})
         .finally(() => {
@@ -1767,7 +1816,7 @@ const MyTask = () => {
       setIsDeleteOpen(false);
       toast.success("Deleted");
       dispatch(getFilterTasks(buildFilterPayload()));
-      dispatch(fetchTaskCounts(currentUser._id));
+      // dispatch(fetchTaskCounts(currentUser._id));
     } catch (e) {
       toast.error("Failed");
     }
@@ -1892,144 +1941,161 @@ const MyTask = () => {
     return <div className="p-6 text-red-500">Error: {error}</div>;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 p-6">
-      <div className="mx-auto">
-        <Card className="shadow-xl border-0 overflow-hidden">
-          <div className="flex justify-between items-center px-6">
-            <h1 className="text-2xl font-bold">Delegated & Recurring Task</h1>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 p-4 py-4">
+      <div className="shadow-xl border-0 overflow-hidden">
+        <div className="px-4 pt-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-700 px-5 py-4 text-white shadow-sm">
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+                Delegated & Recurring Tasks
+              </h1>
+              <p className="mt-0.5 text-xs sm:text-sm text-blue-100/90">
+                Track, manage, and monitor one-time and scheduled workflows
+              </p>
+            </div>
+
             <Button
-              variant="outline"
+              type="button"
+              variant="secondary"
               size="sm"
               onClick={() => {
-                dispatch(fetchTaskCounts(currentUser._id));
+                // dispatch(fetchTaskCounts(currentUser._id));
                 dispatch(getFilterTasks(buildFilterPayload()));
               }}
+              className="self-start sm:self-auto bg-white/15 hover:bg-white/25 text-white border border-white/25 backdrop-blur-xs shadow-none cursor-pointer"
             >
-              <RefreshCcw className="w-4 h-4 mr-2" /> Refresh Stats
+              <RefreshCcw className="w-3.5 h-3.5 mr-1.5" />
+              Refresh Stats
             </Button>
           </div>
+        </div>
 
-          <CardContent className="px-6 pb-6">
-            {/* STATS SUMMARY */}
-            <StatsCards
-              counts={taskCounts}
-              selectedStat={selectedStatFilter}
-              onStatClick={handleStatClick}
+        <div className="p-4">
+          {/* STATS SUMMARY */}
+          <StatsCards
+            counts={taskCounts}
+            selectedStat={selectedStatFilter}
+            onStatClick={handleStatClick}
+          />
+          {/* TABS NAVIGATION */}
+          <Tabs
+            value={activeTab}
+            onValueChange={handleTabChange}
+            // className="space-y-6"
+          >
+            <TabsList className="grid w-full grid-cols-2 p-1 bg-gray-100 rounded-lg">
+              <TabsTrigger value="today">Today's Task (Pending)</TabsTrigger>
+              <TabsTrigger value="upcoming">Upcoming Tasks</TabsTrigger>
+            </TabsList>
+
+            {/* FILTERS */}
+            <FilterBar
+              searchTerm={searchTerm}
+              setSearchTerm={setSearchTerm}
+              selectedFilterTaskType={selectedFilterTaskType}
+              setSelectedFilterTaskType={setSelectedFilterTaskType}
+              selectedFilterStatus={selectedFilterStatus}
+              onFilterStatusChange={handleDropdownStatusChange}
+              showExport={true}
+              onExport={handleExport}
+              isExporting={isExporting}
+              selectedStatFilter={selectedStatFilter}
+              dateRange={dateRange}
+              setDateRange={setDateRange}
+              isDoThisEnable={isDoThisEnable}
+              isFMSEnable={isFMSEnable}
+              taskFilterColumns={taskFilterColumns}
+              columnFilters={columnFilters}
+              onApplyColumnFilters={(next) => {
+                setColumnFilters(next);
+                setLocalCurrentPage(1);
+              }}
             />
 
-            {/* TABS NAVIGATION */}
-            <Tabs
-              value={activeTab}
-              onValueChange={handleTabChange}
-              className="space-y-6"
-            >
-              <TabsList className="grid w-full grid-cols-2 p-1 bg-gray-100 rounded-lg">
-                <TabsTrigger value="today">Today's Task (Pending)</TabsTrigger>
-                <TabsTrigger value="upcoming">Upcoming Tasks</TabsTrigger>
-              </TabsList>
-
-              {/* FILTERS */}
-              <FilterBar
-                searchTerm={searchTerm}
-                setSearchTerm={setSearchTerm}
-                selectedFilterTaskType={selectedFilterTaskType}
-                setSelectedFilterTaskType={setSelectedFilterTaskType}
-                selectedFilterStatus={selectedFilterStatus}
-                onFilterStatusChange={handleDropdownStatusChange}
-                showExport={true}
-                onExport={handleExport}
-                isExporting={isExporting}
-                selectedStatFilter={selectedStatFilter}
-                dateRange={dateRange}
-                setDateRange={setDateRange}
-                isDoThisEnable={isDoThisEnable}
-                isFMSEnable={isFMSEnable}
-                taskFilterColumns={taskFilterColumns}
-                columnFilters={columnFilters}
-                onApplyColumnFilters={(next) => {
-                  setColumnFilters(next);
-                  setLocalCurrentPage(1);
-                }}
-              />
-
-              {/* DATA TABLE */}
-              <div className="space-y-4">
-                {status === "loading" || isFetching ? (
-                  <div className="text-center py-10 flex flex-col items-center gap-2">
-                    <RefreshCcw className="animate-spin h-6 w-6 text-blue-500" />
-                    <p>Loading tasks...</p>
+            {/* DATA TABLE */}
+            <div className="space-y-4">
+              {status === "loading" || isFetching ? (
+                <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
+                  <div className="flex items-center justify-center h-11 w-11 rounded-full bg-indigo-50 border border-indigo-100 shadow-2xs mb-3">
+                    <RefreshCcw className="h-5 w-5 text-indigo-600 animate-spin" />
                   </div>
-                ) : (
-                  <>
-                    {/* Visual Indicator of Current Filter Mode */}
-                    {selectedStatFilter === "total" && (
-                      <div className="text-sm font-bold text-blue-600 mb-2">
-                        Showing All Assigned Tasks
-                      </div>
-                    )}
-                    {selectedStatFilter === "overdue" && (
-                      <div className="text-sm font-bold text-red-600 mb-2">
-                        Showing Overdue Pending Tasks
-                      </div>
-                    )}
-                    {selectedStatFilter === "pending" && (
-                      <div className="text-sm font-bold text-yellow-600 mb-2">
-                        Showing Pending Tasks
-                      </div>
-                    )}
+                  <p className="text-sm font-semibold text-slate-800 tracking-tight">
+                    Loading tasks...
+                  </p>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Fetching the latest records, please wait
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Visual Indicator of Current Filter Mode */}
+                  {selectedStatFilter === "total" && (
+                    <div className="text-sm font-bold text-blue-600 mb-2">
+                      Showing All Assigned Tasks
+                    </div>
+                  )}
+                  {selectedStatFilter === "overdue" && (
+                    <div className="text-sm font-bold text-red-600 mb-2">
+                      Showing Overdue Pending Tasks
+                    </div>
+                  )}
+                  {selectedStatFilter === "pending" && (
+                    <div className="text-sm font-bold text-yellow-600 mb-2">
+                      Showing Pending Tasks
+                    </div>
+                  )}
 
-                    {searchTerm && (
-                      <div className="text-sm text-gray-600 mb-2">
-                        Searching for: "
-                        <span className="font-semibold">{searchTerm}</span>"
-                      </div>
-                    )}
+                  {searchTerm && (
+                    <div className="text-sm text-gray-600 mb-2">
+                      Searching for: "
+                      <span className="font-semibold">{searchTerm}</span>"
+                    </div>
+                  )}
 
-                    <TooltipProvider>
-                      <TodayTasksTable
-                        tasks={fetchedTasks}
-                        upcomingRecurringTasks={upcomingRecurringTasks}
-                        onEdit={handleEditClick}
-                        onChecklist={handleChecklistClick}
-                        onToggleComplete={handleToggleComplete}
-                        onDelete={handleDeleteClick}
-                        onViewDescription={(task) =>
-                          handleViewDescription(task.description)
-                        }
-                        currentPage={localCurrentPage}
-                        itemsPerPage={localItemsPerPage}
-                        allUsers={allUsers}
-                        handleCompleteClick={handleCompleteClick}
-                        setSelectedQueryTask={setSelectedQueryTask}
-                        setQueryDrawerOpen={setQueryDrawerOpen}
-                        setRaiseQueryModalOpen={setRaiseQueryModalOpen}
-                        unreadMap={unreadMap}
-                        setUnreadMap={setUnreadMap}
-                        setSubmissionModalOpen={setSubmissionModalOpen}
-                        setSelectedSubmissionTask={setSelectedSubmissionTask}
-                        canUpdate={canUpdate}
-                        sortConfig={sortConfig}
-                        onSort={(nextSort) => {
-                          setSortConfig(nextSort);
-                          setLocalCurrentPage(1);
-                        }}
-                      />
-                    </TooltipProvider>
-
-                    <Pagination
-                      totalItems={totalTasks}
-                      itemsPerPage={localItemsPerPage}
-                      setItemsPerPage={setLocalItemsPerPage}
+                  <TooltipProvider>
+                    <TodayTasksTable
+                      tasks={fetchedTasks}
+                      upcomingRecurringTasks={upcomingRecurringTasks}
+                      onEdit={handleEditClick}
+                      onChecklist={handleChecklistClick}
+                      onToggleComplete={handleToggleComplete}
+                      onDelete={handleDeleteClick}
+                      onViewDescription={(task) =>
+                        handleViewDescription(task.description)
+                      }
                       currentPage={localCurrentPage}
-                      onPageChange={setLocalCurrentPage}
-                      isLoading={status === "loading"}
+                      itemsPerPage={localItemsPerPage}
+                      allUsers={allUsers}
+                      handleCompleteClick={handleCompleteClick}
+                      setSelectedQueryTask={setSelectedQueryTask}
+                      setQueryDrawerOpen={setQueryDrawerOpen}
+                      setRaiseQueryModalOpen={setRaiseQueryModalOpen}
+                      unreadMap={unreadMap}
+                      setUnreadMap={setUnreadMap}
+                      setSubmissionModalOpen={setSubmissionModalOpen}
+                      setSelectedSubmissionTask={setSelectedSubmissionTask}
+                      canUpdate={canUpdate}
+                      sortConfig={sortConfig}
+                      onSort={(nextSort) => {
+                        setSortConfig(nextSort);
+                        setLocalCurrentPage(1);
+                      }}
                     />
-                  </>
-                )}
-              </div>
-            </Tabs>
-          </CardContent>
-        </Card>
+                  </TooltipProvider>
+
+                  <Pagination
+                    totalItems={totalTasks}
+                    itemsPerPage={localItemsPerPage}
+                    setItemsPerPage={setLocalItemsPerPage}
+                    currentPage={localCurrentPage}
+                    onPageChange={setLocalCurrentPage}
+                    isLoading={status === "loading"}
+                  />
+                </>
+              )}
+            </div>
+          </Tabs>
+        </div>
       </div>
 
       {/* DIALOGS */}
@@ -2072,7 +2138,7 @@ const MyTask = () => {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      {/* <Dialog
         open={isDescriptionDialogOpen}
         onOpenChange={setIsDescriptionDialogOpen}
       >
@@ -2089,8 +2155,13 @@ const MyTask = () => {
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
-
+      </Dialog> */}
+      <DescriptionDialog
+        open={isDescriptionDialogOpen}
+        onOpenChange={setIsDescriptionDialogOpen}
+        description={fullDescription}
+        title="Task Description" // Optional (default: "Description")
+      />
       <Dialog
         open={isChecklistDialogOpen}
         onOpenChange={setIsChecklistDialogOpen}

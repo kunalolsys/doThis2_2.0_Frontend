@@ -458,16 +458,7 @@ const Users = () => {
     <Card className="m-6 shadow-lg">
       <CardHeader>
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <CardTitle className="text-lg font-semibold">
-            Users
-            {isRefreshing && (
-              <div
-                className="inline-block ml-3 animate-spin rounded-full h-4 w-4 border-b-2 border-blue-500"
-                title="Refreshing"
-                aria-hidden
-              />
-            )}
-          </CardTitle>
+          <CardTitle className="text-lg font-semibold">Users</CardTitle>
           <div className="flex gap-2 ">
             {canCreate && (
               <Link
@@ -590,7 +581,12 @@ const Users = () => {
 
         {/* --- Users Table --- */}
         <div className="overflow-x-auto">
-          <Table storageKey="users-table">
+          <Table
+            storageKey="users-table"
+            isLoading={userStatus === "loading"}
+            loadingText="Loading users..."
+            emptyMessage="No users found."
+          >
             <TableHeader>
               <TableRow>
                 {/* <TableHead>Sr. No.</TableHead> */}
@@ -686,43 +682,54 @@ const Users = () => {
         </div>
         {/* Pagination */}
         {users.length > 0 && (
-          <div className="flex flex-col md:flex-row justify-between items-center mt-6 gap-4">
+          <div className="flex flex-col md:flex-row justify-between items-center mt-4 gap-4 px-2">
             <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-600">Rows per page:</span>
-              <select
-                value={limit}
-                onChange={(e) => {
-                  setLimit(Number(e.target.value));
+              <span className="text-sm text-gray-600 whitespace-nowrap">
+                Rows per page:
+              </span>
+              <Select
+                value={String(limit)}
+                onValueChange={(val) => {
+                  setLimit(Number(val));
                   setPage(1);
                 }}
-                className="border border-gray-300 rounded px-3 py-1 text-sm"
                 disabled={loading}
               >
-                <option value={5}>5</option>
-                <option value={10}>10</option>
-                <option value={20}>20</option>
-                <option value={50}>50</option>
-              </select>
+                <SelectTrigger className="w-[72px] h-8 bg-white">
+                  <SelectValue placeholder={limit} />
+                </SelectTrigger>
+                <SelectContent position="popper" side="top" sideOffset={4}>
+                  <SelectItem value="5">5</SelectItem>
+                  <SelectItem value="10">10</SelectItem>
+                  <SelectItem value="20">20</SelectItem>
+                  <SelectItem value="50">50</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
+
             <div className="flex items-center gap-2">
-              <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1 || loading}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-40 transition"
-              >
-                Previous
-              </button>
-              <span className="text-sm text-gray-700 font-medium">
+              <span className="text-sm text-gray-700 font-medium mr-2">
                 Page <span className="font-bold">{page}</span> of{" "}
                 <span className="font-bold">{totalPages || 1}</span>
               </span>
-              <button
+              <Button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page === 1 || loading}
+                variant="outline"
+                size="sm"
+                className="h-8"
+              >
+                Previous
+              </Button>
+              <Button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages || loading}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-40 transition"
+                variant="outline"
+                size="sm"
+                className="h-8"
               >
                 Next
-              </button>
+              </Button>
             </div>
           </div>
         )}

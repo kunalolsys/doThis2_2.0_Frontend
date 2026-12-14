@@ -1,13 +1,5 @@
 import React, { useEffect, useState, useMemo, useCallback } from "react";
-import {
-  Search,
-  Inbox,
-  Edit3,
-  RefreshCw,
-  XCircle,
-  Eye,
-  Zap,
-} from "lucide-react";
+import { Search, Edit3, RefreshCw, XCircle, Eye, Zap } from "lucide-react";
 import api from "../../lib/api";
 import {
   Select as AntdSelect,
@@ -18,7 +10,6 @@ import {
   DatePicker,
   message,
   Tooltip,
-  Spin,
 } from "antd";
 import { useSelector } from "react-redux";
 import dayjs from "dayjs";
@@ -129,16 +120,22 @@ const EditSubmissionModal = ({ open, submission, onClose, onSuccess }) => {
 
   const fields = useMemo(() => {
     if (!submission?.submissionData) return [];
-    return Object.entries(submission.submissionData).map(([key, item]) => ({
-      key,
-      label: typeof item === "object" && item?.label ? item.label : key,
-      value:
-        typeof item === "object" && item !== null && "value" in item
-          ? item.value
-          : item,
-      fieldType:
-        typeof item === "object" && item?.fieldType ? item.fieldType : "text",
-    }));
+    return Object.entries(submission.submissionData)
+      .filter(([key, item]) => {
+        const fType =
+          typeof item === "object" && item?.fieldType ? item.fieldType : "text";
+        return fType !== "csv" && key.toLowerCase() !== "csv";
+      })
+      .map(([key, item]) => ({
+        key,
+        label: typeof item === "object" && item?.label ? item.label : key,
+        value:
+          typeof item === "object" && item !== null && "value" in item
+            ? item.value
+            : item,
+        fieldType:
+          typeof item === "object" && item?.fieldType ? item.fieldType : "text",
+      }));
   }, [submission]);
 
   useEffect(() => {
@@ -391,35 +388,65 @@ export default function OpenFormResponses() {
     }
   }, [selectedTemplateId, selectedFormId, fetchSubmissionsFromBackend]);
 
-  // Dynamic Column Keys Extractor from Field Payloads
-  const dynamicFieldMap = useMemo(() => {
-    const fieldMap = new Map();
+  // Paginated Submissions (defined BEFORE dynamicFieldMap to avoid TDZ error)
+  const paginatedSubmissions = useMemo(() => {
+    const start = (page - 1) * limit;
+    return submissions.slice(start, start + limit);
+  }, [submissions, page, limit]);
 
-    submissions.forEach((sub) => {
-      if (sub.submissionData && typeof sub.submissionData === "object") {
-        Object.entries(sub.submissionData).forEach(([key, val]) => {
-          let label = key;
-          if (typeof val === "object" && val !== null && val.label) {
-            label = val.label;
-          } else {
-            label = String(key)
-              .replace(/([A-Z])/g, " $1")
-              .replace(/^./, (str) => str.toUpperCase());
+  // Dynamic Column Keys Extractor (excludes fieldType === "csv")
+  const visibleDynamicFields = useMemo(() => {
+    const map = new Map();
+    const csvKeys = new Set();
+
+    paginatedSubmissions.forEach((sub) => {
+      // Collect any CSV fieldIds first
+      sub?.formId?.fields?.forEach((f) => {
+        if (f.fieldType === "csv") {
+          csvKeys.add(f.fieldId);
+        }
+      });
+
+      if (sub?.submissionData) {
+        Object.entries(sub.submissionData).forEach(([key, fieldObj]) => {
+          if (fieldObj?.fieldType === "csv") {
+            csvKeys.add(key);
           }
-          if (!fieldMap.has(key)) {
-            fieldMap.set(key, label);
+        });
+      }
+
+      // Add non-CSV table columns from formId.fields
+      sub?.formId?.fields?.forEach((f) => {
+        if (
+          f.isTableColumn &&
+          f.fieldType !== "csv" &&
+          !csvKeys.has(f.fieldId)
+        ) {
+          map.set(f.fieldId, f.label || f.fieldId);
+        }
+      });
+
+      // Add non-CSV table columns from submissionData
+      if (sub?.submissionData) {
+        Object.entries(sub.submissionData).forEach(([key, fieldObj]) => {
+          if (
+            fieldObj?.isTableColumn &&
+            fieldObj?.fieldType !== "csv" &&
+            !csvKeys.has(key)
+          ) {
+            map.set(key, fieldObj.label || key);
           }
         });
       }
     });
 
-    return Array.from(fieldMap.entries());
-  }, [submissions]);
-
-  const paginatedSubmissions = useMemo(() => {
-    const start = (page - 1) * limit;
-    return submissions.slice(start, start + limit);
-  }, [submissions, page, limit]);
+    return Array.from(map.entries()).filter(
+      ([key, label]) =>
+        !csvKeys.has(key) &&
+        key.toLowerCase() !== "csv" &&
+        label?.toLowerCase() !== "csv",
+    );
+  }, [paginatedSubmissions]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50/30 p-4">
@@ -444,7 +471,7 @@ export default function OpenFormResponses() {
               <Button
                 variant="outline"
                 onClick={fetchSubmissionsFromBackend}
-                className="flex items-center gap-2 text-sm h-[38px]"
+                className="flex items-center gap-2 text-sm h-9 rounded-lg border-slate-200 bg-white hover:bg-slate-50 shadow-2xs"
               >
                 <RefreshCw
                   className={`h-4 w-4 ${loading ? "animate-spin text-blue-600" : "text-gray-500"}`}
@@ -455,13 +482,13 @@ export default function OpenFormResponses() {
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-4">
-          {/* Sequential Workflow Filter Toolbar with Matched Height */}
-          <div className="flex flex-wrap items-end justify-between gap-3 bg-gray-50/70 p-3 rounded-lg border border-gray-200/60">
-            <div className="flex flex-wrap items-end gap-3 flex-1">
+        <CardContent className="pt-4 space-y-4">
+          {/* Sequential Workflow Filter Toolbar */}
+          <div className="rounded-xl border border-slate-200/90 bg-white shadow-2xs p-3 bg-gradient-to-b from-slate-50/70 to-white">
+            <div className="flex flex-wrap items-end gap-3">
               {/* STEP 1: Select FMS Template */}
-              <div className="w-64">
-                <span className="text-[11px] font-bold text-gray-500 uppercase block mb-1.5">
+              <div className="w-full sm:w-64">
+                <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1.5">
                   1. Select FMS Template
                 </span>
                 <AntdSelect
@@ -469,10 +496,11 @@ export default function OpenFormResponses() {
                   value={selectedTemplateId || undefined}
                   onChange={(v) => {
                     setSelectedTemplateId(v);
-                    setSelectedFormId(""); // Reset dependent form on template change
+                    setSelectedFormId("");
                     setPage(1);
                   }}
                   className="w-full text-xs"
+                  style={{ height: "36px" }}
                   popupClassName="rounded-lg"
                   placeholder="Select Template"
                   options={templates.map((t) => ({
@@ -483,8 +511,8 @@ export default function OpenFormResponses() {
               </div>
 
               {/* STEP 2: Select Linked Open Form */}
-              <div className="w-60">
-                <span className="text-[11px] font-bold text-gray-500 uppercase block mb-1.5">
+              <div className="w-full sm:w-60">
+                <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1.5">
                   2. Select Linked Form
                 </span>
                 <AntdSelect
@@ -495,6 +523,7 @@ export default function OpenFormResponses() {
                     setPage(1);
                   }}
                   className="w-full text-xs"
+                  style={{ height: "36px" }}
                   popupClassName="rounded-lg"
                   placeholder={
                     forms.length === 0 ? "No linked forms" : "Select Form"
@@ -511,13 +540,13 @@ export default function OpenFormResponses() {
                 />
               </div>
 
-              {/* Search Submitter Input matching exact height */}
-              <div className="w-56">
-                <span className="text-[11px] font-bold text-gray-500 uppercase block mb-1.5">
+              {/* Search Submitter Input */}
+              <div className="w-full sm:w-64">
+                <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1.5">
                   Search Submitter
                 </span>
-                <div className="flex items-center gap-2 bg-white border border-gray-300 px-3 h-[32px] rounded-md focus-within:ring-2 focus-within:ring-blue-500/20 transition-all">
-                  <Search size={14} className="text-gray-400 shrink-0" />
+                <div className="flex items-center gap-2 bg-white border border-slate-200 px-3 h-9 rounded-lg shadow-2xs focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-500/15 transition-all">
+                  <Search size={14} className="text-slate-400 shrink-0" />
                   <input
                     type="text"
                     placeholder="Search name/code..."
@@ -526,151 +555,113 @@ export default function OpenFormResponses() {
                       setSearchQuery(e.target.value);
                       setPage(1);
                     }}
-                    className="bg-transparent border-none outline-none flex-1 text-xs text-gray-800 font-medium placeholder:text-gray-400"
+                    className="bg-transparent border-none outline-none flex-1 text-xs text-slate-800 font-medium placeholder:text-slate-400"
                   />
                 </div>
               </div>
             </div>
           </div>
 
-          {/* High-Density Table matching FmsTemplates */}
-          <div className="overflow-x-auto">
-            <div className="rounded-lg border border-gray-200/50 overflow-hidden shadow-sm">
-              <Table storageKey="open-form-responses-table">
-                <TableHeader className="bg-gray-50">
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="font-semibold text-sm p-3 w-12">
-                      #
-                    </TableHead>
-                    <TableHead className="font-semibold text-sm p-3 min-w-[170px]">
-                      SUBMITTER
-                    </TableHead>
-                    <TableHead className="font-semibold text-sm p-3 min-w-[150px]">
-                      FORM NAME
-                    </TableHead>
-                    <TableHead className="font-semibold text-sm p-3 min-w-[140px]">
-                      SUBMITTED AT
-                    </TableHead>
+          {/* Common Table */}
+          <Table
+            storageKey={`open-form-responses-table-${visibleDynamicFields.length}`}
+            stickyActions={true}
+            isLoading={loading}
+            loadingText="Loading submissions..."
+            emptyMessage="No submission logs found for the selected template & form combination."
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead>#</TableHead>
+                <TableHead>SUBMITTER</TableHead>
+                <TableHead>FORM NAME</TableHead>
+                <TableHead>SUBMITTED AT</TableHead>
 
-                    {/* Dynamic Payload Field Headers */}
-                    {dynamicFieldMap.map(([key, label]) => (
-                      <TableHead
-                        key={key}
-                        className="font-semibold text-sm p-3 min-w-[180px]"
-                      >
-                        {label.toUpperCase()}
-                      </TableHead>
+                {/* Dynamic Payload Field Headers (excluding CSV) */}
+                {visibleDynamicFields.map(([key, label]) => (
+                  <TableHead key={key}>{label.toUpperCase()}</TableHead>
+                ))}
+
+                <TableHead pin="right">ACTIONS</TableHead>
+              </TableRow>
+            </TableHeader>
+
+            <TableBody>
+              {!loading &&
+                paginatedSubmissions.length > 0 &&
+                paginatedSubmissions.map((item, idx) => (
+                  <TableRow key={item._id}>
+                    <TableCell className="text-gray-400 font-mono">
+                      {(page - 1) * limit + idx + 1}
+                    </TableCell>
+
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0">
+                          {item?.submittedBy?.name?.charAt(0) || "U"}
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="font-semibold text-gray-900">
+                            {item?.submittedBy?.name || "Anonymous User"}
+                          </span>
+                          <span className="text-xs text-gray-400 font-mono">
+                            Code: {item?.submittedBy?.employeeCode || "—"}
+                          </span>
+                        </div>
+                      </div>
+                    </TableCell>
+
+                    <TableCell className="font-semibold text-gray-800">
+                      {item?.formId?.formName || item?.parentFormName || "Form"}
+                    </TableCell>
+
+                    <TableCell className="font-mono text-gray-500">
+                      {formatDate(item.createdAt)}
+                    </TableCell>
+
+                    {/* Dynamic Payload Cells (excluding CSV) */}
+                    {visibleDynamicFields.map(([key]) => (
+                      <TableCell key={key}>
+                        <SmartTableCell val={item.submissionData?.[key]} />
+                      </TableCell>
                     ))}
 
-                    <TableHead className="font-semibold text-sm p-3 text-center min-w-[100px] sticky right-0 bg-gray-50">
-                      ACTIONS
-                    </TableHead>
+                    {/* Action Icon Buttons */}
+                    <TableCell>
+                      <div className="flex items-center justify-center gap-2">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => {
+                            setSelectedSubmission(item);
+                            setInspectorModalOpen(true);
+                          }}
+                          className="h-8 w-8 bg-green-100 text-green-600 rounded-md hover:bg-green-200"
+                          title="View Details"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
+
+                        {canUpdate && isAdmin && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              setSelectedSubmission(item);
+                              setEditModalOpen(true);
+                            }}
+                            className="h-8 w-8 bg-blue-100 text-blue-600 rounded-md hover:bg-blue-200"
+                            title="Edit Payload"
+                          >
+                            <Edit3 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-
-                <TableBody>
-                  {loading ? (
-                    <TableRow>
-                      <TableCell
-                        colSpan={5 + dynamicFieldMap.length}
-                        className="p-8 text-center"
-                      >
-                        <Spin />
-                      </TableCell>
-                    </TableRow>
-                  ) : paginatedSubmissions.length > 0 ? (
-                    paginatedSubmissions.map((item, idx) => (
-                      <TableRow
-                        key={item._id}
-                        className="hover:bg-gray-50 transition-colors duration-200"
-                      >
-                        <TableCell className="font-medium p-3 text-sm text-gray-400 font-mono">
-                          {(page - 1) * limit + idx + 1}
-                        </TableCell>
-
-                        <TableCell className="p-3 text-sm">
-                          <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0">
-                              {item?.submittedBy?.name?.charAt(0) || "U"}
-                            </div>
-                            <div className="flex flex-col">
-                              <span className="font-semibold text-gray-900 text-sm">
-                                {item?.submittedBy?.name || "Anonymous User"}
-                              </span>
-                              <span className="text-xs text-gray-400 font-mono">
-                                Code: {item?.submittedBy?.employeeCode || "—"}
-                              </span>
-                            </div>
-                          </div>
-                        </TableCell>
-
-                        <TableCell className="p-3 text-sm font-semibold text-gray-800">
-                          {item?.formId?.formName ||
-                            item?.parentFormName ||
-                            "Form"}
-                        </TableCell>
-
-                        <TableCell className="p-3 text-sm font-mono text-gray-500">
-                          {formatDate(item.createdAt)}
-                        </TableCell>
-
-                        {/* Dynamic Payload Cells */}
-                        {dynamicFieldMap.map(([key]) => (
-                          <TableCell key={key} className="p-3 text-sm">
-                            <SmartTableCell val={item.submissionData?.[key]} />
-                          </TableCell>
-                        ))}
-
-                        {/* Action Icon Buttons */}
-                        <TableCell className="p-3 text-center sticky right-0 bg-white">
-                          <div className="flex items-center justify-center gap-2">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => {
-                                setSelectedSubmission(item);
-                                setInspectorModalOpen(true);
-                              }}
-                              className="h-8 w-8 bg-green-100 text-green-600 rounded-md hover:bg-green-200 transition-colors duration-200"
-                              title="View Details"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-
-                            {canUpdate && isAdmin && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => {
-                                  setSelectedSubmission(item);
-                                  setEditModalOpen(true);
-                                }}
-                                className="h-8 w-8 bg-blue-100 text-blue-600 rounded-md hover:bg-blue-200 transition-colors duration-200"
-                                title="Edit Payload"
-                              >
-                                <Edit3 className="h-4 w-4" />
-                              </Button>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  ) : (
-                    <TableRow className="hover:bg-gray-50 transition-colors duration-200">
-                      <TableCell
-                        colSpan={5 + dynamicFieldMap.length}
-                        className="p-8 text-center text-sm text-gray-500"
-                      >
-                        <Inbox className="h-8 w-8 text-gray-300 mx-auto mb-2" />
-                        No submission logs found for the selected template &
-                        form combination.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </div>
+                ))}
+            </TableBody>
+          </Table>
 
           {/* Common Pagination */}
           <DataPagination
@@ -685,7 +676,7 @@ export default function OpenFormResponses() {
             }}
           />
 
-          {/* Full Payload Inspector Modal */}
+          {/* Full Payload Inspector Modal (excludes fieldType === "csv") */}
           <Modal
             title="Submission Response Payload"
             open={inspectorModalOpen}
@@ -709,16 +700,6 @@ export default function OpenFormResponses() {
                     </p>
                   </div>
                   <div className="text-right">
-                    {/* <Badge
-                      variant="default"
-                      className={
-                        selectedSubmission.status === "Triggered"
-                          ? "bg-green-100 text-green-800"
-                          : "bg-red-100 text-red-800"
-                      }
-                    >
-                      {selectedSubmission.status || "Triggered"}
-                    </Badge> */}
                     <p className="text-xs text-gray-400 mt-1 font-mono">
                       {formatDate(selectedSubmission.createdAt)}
                     </p>
@@ -726,8 +707,15 @@ export default function OpenFormResponses() {
                 </div>
 
                 <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
-                  {Object.entries(selectedSubmission?.submissionData || {}).map(
-                    ([key, field]) => {
+                  {Object.entries(selectedSubmission?.submissionData || {})
+                    .filter(([key, field]) => {
+                      const fType =
+                        typeof field === "object" && field !== null
+                          ? field.fieldType
+                          : null;
+                      return fType !== "csv" && key.toLowerCase() !== "csv";
+                    })
+                    .map(([key, field]) => {
                       let labelText = key;
                       let renderedValue = "—";
 
@@ -755,8 +743,7 @@ export default function OpenFormResponses() {
                           </div>
                         </div>
                       );
-                    },
-                  )}
+                    })}
                 </div>
               </div>
             ) : null}

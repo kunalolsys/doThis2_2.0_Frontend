@@ -987,24 +987,17 @@ const Sidebar = ({ children }) => {
         </nav>
 
         {/* Bottom Menu */}
-        <div className="p-3 border-t border-gray-200/50 space-y-1 bg-white">
+        <div className="p-3 border-t border-slate-200/70 bg-white">
           <button
+            type="button"
             onClick={handleLogout}
-            className="
-              flex items-center w-full rounded-xl px-3 py-2.5 transition-all duration-200 ease-out group
-              bg-white text-gray-600 hover:bg-red-50/90 hover:text-red-700
-              border border-gray-200/60 hover:border-red-200/80 hover:shadow-sm
-              cursor-pointer
-            "
+            title={isCollapsed ? "Logout" : undefined}
+            className={`group flex items-center w-full rounded-xl py-2.5 text-sm font-medium transition-all duration-200 cursor-pointer border border-slate-200/80 bg-white text-slate-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 hover:shadow-2xs ${
+              isCollapsed ? "justify-center px-0" : "px-3.5 gap-2.5"
+            }`}
           >
-            <div className="relative shrink-0">
-              <LogOut className="w-3.5 h-3.5 text-gray-400 group-hover:text-red-500 transition-colors duration-200" />
-            </div>
-            {!isCollapsed && (
-              <span className="ml-2.5 font-medium text-sm truncate">
-                Logout
-              </span>
-            )}
+            <LogOut className="w-4 h-4 shrink-0 text-slate-400 transition-colors duration-200 group-hover:text-red-500" />
+            {!isCollapsed && <span className="truncate">Logout</span>}
           </button>
         </div>
 

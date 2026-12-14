@@ -291,15 +291,19 @@ export const exportMyFMSTasks = createAsyncThunk(
 //**my task view stats */
 export const getMyTaskStats = createAsyncThunk(
   "myTasks/fetchMyTasksStats",
-  async (params, { rejectWithValue }) => {
+  async (params = {}, { rejectWithValue }) => {
     try {
       const url = "/tasks/myTask-stats";
 
-      const { userId, creatorOrAssignorId } = params;
+      const { userId, creatorOrAssignorId, departmentId, createdBy, role } =
+        params;
 
       const payload = {
-        userId,
-        creatorOrAssignorId,
+        ...(userId && { userId }),
+        ...(creatorOrAssignorId && { creatorOrAssignorId }),
+        ...(departmentId && { departmentId }),
+        ...(createdBy && { createdBy }),
+        ...(role && { role }),
       };
 
       const response = await api.post(url, payload);
@@ -310,17 +314,27 @@ export const getMyTaskStats = createAsyncThunk(
   },
 );
 export const getMyFMSTaskStats = createAsyncThunk(
-  "myTasks/fetchMyTasksStats",
-  async (params, { rejectWithValue }) => {
+  "myTasks/fetchMyFMSTasksStats",
+  async (params = {}, { rejectWithValue }) => {
     try {
       const url = "/tasks/myFMSTask-stats";
 
-      const { userId, role, creatorOrAssignorId } = params;
+      const {
+        userId,
+        role,
+        isSuper = false,
+        creatorOrAssignorId,
+        departmentId,
+        createdBy,
+      } = params;
 
       const payload = {
         userId,
         role,
-        creatorOrAssignorId,
+        isSuper,
+        ...(creatorOrAssignorId && { creatorOrAssignorId }),
+        ...(departmentId && { departmentId }),
+        ...(createdBy && { createdBy }),
       };
 
       const response = await api.post(url, payload);
@@ -339,7 +353,7 @@ export const getRoleBasedTasks = createAsyncThunk(
 
       const {
         userId,
-        role, // ✅ REQUIRED
+        role,
         departmentId,
         page,
         limit,
@@ -350,6 +364,9 @@ export const getRoleBasedTasks = createAsyncThunk(
         search,
         selectedTemplate,
         taskTypeFilter,
+        columnFilters,
+        sortBy,
+        sortOrder,
       } = params;
 
       const payload = {
@@ -364,20 +381,17 @@ export const getRoleBasedTasks = createAsyncThunk(
         selectedTemplate,
         taskTypeFilter,
         ...(search && { search }),
+        ...(Array.isArray(columnFilters) &&
+          columnFilters.length > 0 && { columnFilters }),
+        ...(sortBy && { sortBy }),
+        ...(sortOrder && { sortOrder }),
 
         filters: {
-          // ✅ STAT (overdue, dueToday, completed, total)
           ...(filters.stat && { stat: filters.stat }),
-
-          // ✅ TAB CATEGORY (today_backlog, upcoming, completed)
           ...(filters.taskCategory && {
             taskCategory: filters.taskCategory,
           }),
-
-          // ✅ STATUS (Pending, Completed, etc.)
           ...(filters.status && { status: filters.status }),
-
-          // ✅ TASK TYPE (DelegationTask, RecurringTask)
           ...(filters.taskType && { taskType: filters.taskType }),
         },
       };
@@ -639,7 +653,17 @@ const myTaskSlice = createSlice({
       })
       // --- Fetch Task Counts Logic ---
       .addCase(getMyTaskStats.fulfilled, (state, action) => {
-        const stats = action.payload.stats;
+        const stats = action.payload?.stats || {};
+
+        state.taskCounts = {
+          total: stats.total || 0,
+          overdue: stats.overdue || 0,
+          completed: stats.completed || 0,
+          pending: stats.pending || 0,
+        };
+      })
+      .addCase(getMyFMSTaskStats.fulfilled, (state, action) => {
+        const stats = action.payload?.stats || {};
 
         state.taskCounts = {
           total: stats.total || 0,

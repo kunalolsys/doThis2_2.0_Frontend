@@ -805,7 +805,13 @@ const ViewFmsTemp = () => {
                 </div>
 
                 <ScrollArea className="h-[400px] rounded-md border">
-                <Table storageKey="fms-tasks-table">
+                  <Table
+                    storageKey="fms-tasks-table"
+                    movable={false}
+                    stickyActions={false}
+                    allowPinning={false}
+                    showColumnSettings={false}
+                  >
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-[180px]">Task Id</TableHead>
