@@ -561,40 +561,23 @@ const FmsReports = () => {
   return (
     <div style={S.page}>
       {/* ── Page Header ── */}
-      <div style={{ marginBottom: "24px" }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: "12px",
-          }}
-        >
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 bg-white/70 px-6 py-4 rounded-2xl shadow-2xs">
+        {/* Left: Icon Badge + Title & Date Range Subtitle */}
+        <div className="flex items-center gap-3.5">
+          <div
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
+            style={{
+              background: `linear-gradient(135deg, ${TOKEN.accent}, ${TOKEN.accent2})`,
+            }}
+          >
+            <Zap className="h-5 w-5 text-white" />
+          </div>
+
           <div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                marginBottom: "6px",
-              }}
-            >
-              <div
-                style={{
-                  background: `linear-gradient(135deg, ${TOKEN.accent}, ${TOKEN.accent2})`,
-                  borderRadius: "12px",
-                  padding: "10px",
-                  display: "flex",
-                }}
-              >
-                <Zap size={20} color="#fff" />
-              </div>
+            <div className="flex items-center gap-2">
               <h1
+                className="text-lg sm:text-xl font-bold tracking-tight m-0"
                 style={{
-                  fontSize: "24px",
-                  fontWeight: 800,
-                  margin: 0,
                   background: `linear-gradient(90deg, ${TOKEN.text}, ${TOKEN.muted})`,
                   WebkitBackgroundClip: "text",
                   WebkitTextFillColor: "transparent",
@@ -602,33 +585,41 @@ const FmsReports = () => {
               >
                 FMS Reports
               </h1>
+              <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200/70">
+                Analytics
+              </span>
             </div>
-            {data.dateRange?.start && (
+
+            {data.dateRange?.start ? (
               <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  color: TOKEN.muted,
-                  fontSize: "13px",
-                }}
+                className="flex items-center gap-1.5 text-xs mt-0.5"
+                style={{ color: TOKEN.muted }}
               >
-                <Calendar size={13} />
-                {data.dateRange.start} — {data.dateRange.end}
+                <Calendar className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {data.dateRange.start} — {data.dateRange.end}
+                </span>
               </div>
+            ) : (
+              <p className="text-xs text-slate-500 mt-0.5 m-0">
+                Monitor workflow execution metrics, turnaround times, and record
+                logs
+              </p>
             )}
           </div>
-          {!loading && data.pagination.total > 0 && (
-            <div style={{ display: "flex", gap: "8px" }}>
-              <span style={S.badge(TOKEN.green, "rgba(16,185,129,0.1)")}>
-                {data.pagination.total} records
-              </span>
-              <span style={S.badge(TOKEN.accent, "rgba(59,130,246,0.1)")}>
-                {period}
-              </span>
-            </div>
-          )}
         </div>
+
+        {/* Right: Record Count & Period Badges */}
+        {!loading && data.pagination.total > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span style={S.badge(TOKEN.green, "rgba(16,185,129,0.1)")}>
+              {data.pagination.total} records
+            </span>
+            <span style={S.badge(TOKEN.accent, "rgba(59,130,246,0.1)")}>
+              {period}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* ── Filter Bar ── */}

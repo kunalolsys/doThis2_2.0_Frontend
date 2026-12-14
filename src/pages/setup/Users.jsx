@@ -9,7 +9,9 @@ import {
   FileText,
   ListChecks,
   CheckCircle,
+  ChevronDown,
   AlertCircle,
+  Users as UsersIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "react-router-dom";
@@ -100,6 +102,14 @@ const Users = () => {
   const [selectedShift, setSelectedShift] = useState("all");
   const debouncedSearch = useDebounce(searchTerm, 500);
 
+  // Fetch dropdown master data once on mount
+  useEffect(() => {
+    dispatch(fetchDepartments());
+    dispatch(fetchRoles());
+    dispatch(fetchWorkShifts());
+  }, [dispatch]);
+
+  // Fetch paginated users when filters/page/limit change
   useEffect(() => {
     dispatch(
       fetchUsers({
@@ -111,9 +121,6 @@ const Users = () => {
         debouncedSearch,
       }),
     );
-    dispatch(fetchDepartments());
-    dispatch(fetchRoles());
-    dispatch(fetchWorkShifts());
   }, [
     dispatch,
     page,
@@ -456,54 +463,86 @@ const Users = () => {
 
   return (
     <Card className="m-6 shadow-lg">
-      <CardHeader>
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <CardTitle className="text-lg font-semibold">Users</CardTitle>
-          <div className="flex gap-2 ">
-            {canCreate && (
-              <Link
-                to="/setup/add-user"
-                className="flex items-center bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg shadow-blue-500/25 border-blue-400 hover:from-blue-600 hover:to-blue-700 px-4 py-2 rounded-xl font-medium transition duration-200 ease-in-out"
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                <span>Add User</span>
-              </Link>
-            )}
+      <CardHeader className="border-b border-slate-200/80 bg-white/60 px-6 py-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* Left: Icon Badge + Title & Subtitle */}
+          <div className="flex items-center gap-3.5">
+                     <div className="p-2.5 bg-indigo-600 text-white rounded-2xl shadow-md shadow-indigo-600/20">
+
+              <UsersIcon className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-lg font-bold tracking-tight text-slate-900">
+                  Users
+                </CardTitle>
+                <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200/70">
+                  Directory
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Manage team members, roles, reporting managers, and permissions
+              </p>
+            </div>
+          </div>
+
+          {/* Right: Unified Action Toolbar */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Secondary: Export Dropdown */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="ml-auto flex items-center bg-teal-500 rounded-md dark:bg-teal-600 text-sm text-white cursor-pointer px-3 py-1.5 hover:bg-teal-600 transition font-semibold">
-                  <Download className="mr-2 rotate-180 h-5 w-5" /> Export
+                <button
+                  type="button"
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 transition-all cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5 rotate-180 text-slate-500" />
+                  <span>Export</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent>
+              <DropdownMenuContent align="end" className="w-36">
                 <DropdownMenuItem
                   onClick={() => exportVisible("csv")}
-                  className="cursor-pointer"
+                  className="cursor-pointer text-xs font-medium"
                 >
                   CSV
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => exportVisible("xls")}
-                  className="cursor-pointer"
+                  className="cursor-pointer text-xs font-medium"
                 >
                   XLS
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => exportVisible("xlsx")}
-                  className="cursor-pointer"
+                  className="cursor-pointer text-xs font-medium"
                 >
                   XLSX
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+
+            {/* Secondary: Bulk Upload */}
             {canCreate && (
-              <Button
-                variant="outline"
+              <button
+                type="button"
                 onClick={() => setIsBulkUploadOpen(true)}
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 transition-all cursor-pointer"
               >
-                <Download className="mr-2 h-4 w-4" />
-                Bulk Upload Users
-              </Button>
+                <UploadCloud className="h-3.5 w-3.5 text-slate-500" />
+                <span>Bulk Upload</span>
+              </button>
+            )}
+
+            {/* Primary CTA: Add User */}
+            {canCreate && (
+              <Link
+                to="/setup/add-user"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 active:scale-[0.99] transition-all"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Add User</span>
+              </Link>
             )}
           </div>
         </div>

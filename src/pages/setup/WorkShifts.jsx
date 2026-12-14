@@ -9,6 +9,8 @@ import {
   ListChecks,
   CheckCircle,
   AlertCircle,
+  ChevronDown,
+  Clock,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -320,114 +322,181 @@ const WorkShifts = () => {
 
   return (
     <Card className="m-6 shadow-lg">
-      <CardHeader>
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <CardTitle className="text-lg font-semibold">Work Shifts</CardTitle>
-          <div className="flex gap-2">
+      <CardHeader className="border-b border-slate-200/80 bg-white/60 px-6 py-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* Left: Icon Badge + Title & Subtitle */}
+          <div className="flex items-center gap-3.5">
+                     <div className="p-2.5 bg-indigo-600 text-white rounded-2xl shadow-md shadow-indigo-600/20">
+
+              <Clock className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-lg font-bold tracking-tight text-slate-900">
+                  Work Shifts
+                </CardTitle>
+                <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200/70">
+                  Schedules
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Configure shift timings, working hours, and attendance schedules
+              </p>
+            </div>
+          </div>
+
+          {/* Right: Unified Action Toolbar */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Secondary: Export Dropdown */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 transition-all cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5 text-slate-500" />
+                  <span>Export</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-36">
+                <DropdownMenuItem
+                  onClick={() => exportShifts("csv")}
+                  className="cursor-pointer text-xs font-medium"
+                >
+                  CSV
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => exportShifts("xlsx")}
+                  className="cursor-pointer text-xs font-medium"
+                >
+                  XLSX
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {/* Secondary: Bulk Upload */}
+            {canCreate && (
+              <button
+                type="button"
+                onClick={() => setIsBulkUploadOpen(true)}
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 transition-all cursor-pointer"
+              >
+                <UploadCloud className="h-3.5 w-3.5 text-slate-500" />
+                <span>Bulk Upload</span>
+              </button>
+            )}
+
+            {/* Primary CTA + Add/Edit Shift Dialog */}
             <Dialog
               open={isAddEditDialogOpen}
               onOpenChange={setIsAddEditDialogOpen}
             >
               {canCreate && (
                 <DialogTrigger asChild>
-                  <Button onClick={handleAddClick}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    Add New Shift
-                  </Button>
+                  <button
+                    type="button"
+                    onClick={handleAddClick}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 active:scale-[0.99] transition-all cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Add New Shift</span>
+                  </button>
                 </DialogTrigger>
               )}
-              <DialogContent className="sm:max-w-[425px]">
-                <DialogHeader>
-                  <DialogTitle>
+
+              <DialogContent
+                onOpenAutoFocus={(e) => e.preventDefault()}
+                onInteractOutside={(e) => {
+                  if (e.target.closest(".ant-picker-dropdown")) {
+                    e.preventDefault();
+                  }
+                }}
+                className="sm:max-w-[440px] rounded-2xl border-slate-200 p-0 shadow-xl"
+              >
+                <DialogHeader className="rounded-t-2xl border-b border-slate-100 bg-slate-50/70 px-6 py-4">
+                  <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
+                      <Clock className="h-4 w-4" />
+                    </span>
                     {editingShift ? "Edit Work Shift" : "Add Work Shift"}
                   </DialogTitle>
                 </DialogHeader>
-                <div className="grid gap-4 py-4">
-                  <div className="items-center gap-4">
-                    <Label htmlFor="name" className="text-right pb-3">
+
+                <div className="grid gap-4 px-6 py-5">
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="name"
+                      className="text-xs font-semibold text-slate-700"
+                    >
                       Shift Name
                     </Label>
                     <Input
                       id="name"
-                      placeholder="Shift Name"
-                      className="col-span-3"
+                      placeholder="e.g. Morning Shift (9:00 AM - 6:00 PM)"
+                      className="h-10 rounded-lg border-slate-200 focus-visible:ring-blue-500"
                       value={shiftName}
                       onChange={(e) => setShiftName(e.target.value)}
                     />
                   </div>
-                  <div className="items-center gap-4">
-                    <Label htmlFor="startTime" className="text-right pb-3">
-                      Start Time
-                    </Label>
-                    <TimePicker
-                      className="col-span-3 w-full h-10"
-                      format="HH:mm"
-                      value={startTime ? dayjs(startTime, "HH:mm") : null}
-                      onChange={(time, timeString) => setStartTime(timeString)}
-                      getPopupContainer={(trigger) => trigger.parentNode}
-                    />
-                    {/* <Input
-                      id="startTime"
-                      type="time"
-                      className="col-span-3"
-                      value={startTime}
-                      onChange={(e) => setStartTime(e.target.value)}
-                    /> */}
-                  </div>
-                  <div className="items-center gap-4">
-                    <Label htmlFor="endTime" className="text-right pb-3">
-                      End Time
-                    </Label>
-                    <TimePicker
-                      className="col-span-3 w-full h-10"
-                      format="HH:mm"
-                      value={endTime ? dayjs(endTime, "HH:mm") : null}
-                      onChange={(time, timeString) => setEndTime(timeString)}
-                      getPopupContainer={(trigger) => trigger.parentNode}
-                    />
-                    {/* <Input
-                      id="endTime"
-                      type="time"
-                      className="col-span-3"
-                      value={endTime}
-                      onChange={(e) => setEndTime(e.target.value)}
-                    /> */}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="startTime"
+                        className="text-xs font-semibold text-slate-700"
+                      >
+                        Start Time
+                      </Label>
+                      <TimePicker
+                        className="w-full h-10 rounded-lg border-slate-200"
+                        popupClassName="z-[9999]"
+                        format="HH:mm"
+                        value={startTime ? dayjs(startTime, "HH:mm") : null}
+                        onChange={(time, timeString) =>
+                          setStartTime(timeString)
+                        }
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="endTime"
+                        className="text-xs font-semibold text-slate-700"
+                      >
+                        End Time
+                      </Label>
+                      <TimePicker
+                        className="w-full h-10 rounded-lg border-slate-200"
+                        popupClassName="z-[9999]"
+                        format="HH:mm"
+                        value={endTime ? dayjs(endTime, "HH:mm") : null}
+                        onChange={(time, timeString) => setEndTime(timeString)}
+                      />
+                    </div>
                   </div>
                 </div>
-                <DialogFooter>
+
+                <DialogFooter className="rounded-b-2xl border-t border-slate-100 bg-slate-50/60 px-6 py-3.5 flex items-center justify-end gap-2">
                   <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsAddEditDialogOpen(false)}
+                    className="h-9 rounded-lg border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
                     onClick={handleSubmitShift}
                     disabled={status === "loading"}
-                    className="cursor-pointer"
+                    className="h-9 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white px-5 cursor-pointer"
                   >
-                    {status === "loading" ? "Saving..." : "Save"}
+                    {status === "loading" ? "Saving..." : "Save Shift"}
                   </Button>
                 </DialogFooter>
               </DialogContent>
             </Dialog>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline">
-                  <Download className="mr-2 h-4 w-4" /> Export
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem onClick={() => exportShifts("csv")}>
-                  CSV
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => exportShifts("xlsx")}>
-                  XLSX
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {canCreate && (
-              <Button
-                variant="outline"
-                onClick={() => setIsBulkUploadOpen(true)}
-              >
-                <UploadCloud className="mr-2 h-4 w-4" /> Bulk Upload
-              </Button>
-            )}
           </div>
         </div>
       </CardHeader>

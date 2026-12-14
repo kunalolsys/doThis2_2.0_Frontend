@@ -638,22 +638,27 @@ const PendingBucketRequest = () => {
   return (
     <div className="min-h-screen bg-[#f4f7fb] p-6">
       <div className="mx-auto space-y-6">
-        <div className="relative overflow-hidden rounded-[36px] bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 p-8 shadow-2xl">
-          <div className="absolute right-[-50px] top-[-50px] opacity-10">
-            <Sparkles className="w-80 h-80 text-white" />
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 px-6 py-4 shadow-md">
+          <div className="pointer-events-none absolute -right-8 -top-10 opacity-10">
+            <Sparkles className="h-44 w-44 text-white" />
           </div>
 
-          <div className="relative z-10 flex items-start gap-5">
-            <div className="bg-white/20 backdrop-blur-xl p-4 rounded-3xl border border-white/20">
-              <ShieldCheck className="w-8 h-8 text-white" />
+          <div className="relative z-10 flex items-center gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur-md border border-white/25">
+              <ShieldCheck className="h-5 w-5 text-white" />
             </div>
 
-            <div>
-              <h1 className="text-4xl font-bold text-white tracking-tight">
-                {isEditMode ? "Edit Task Bucket" : "Create Task Bucket"}
-              </h1>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                  {isEditMode ? "Edit Task Bucket" : "Create Task Bucket"}
+                </h1>
+                <span className="hidden sm:inline-flex items-center rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white border border-white/20">
+                  Workflow
+                </span>
+              </div>
 
-              <p className="text-blue-100 mt-2 text-base max-w-3xl leading-relaxed">
+              <p className="text-blue-50/90 mt-0.5 text-xs sm:text-sm max-w-2xl truncate">
                 {isEditMode
                   ? "Update bucket details, assignment settings, schedules, dependencies, and execution configuration."
                   : "Create structured task buckets with assignment rules, schedules, dependencies, attachments, and execution workflows."}
@@ -665,19 +670,30 @@ const PendingBucketRequest = () => {
         <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
           <div className="xl:col-span-3 space-y-6">
             <Card className="rounded-[30px] border-0 shadow-xl">
-              <CardHeader className="border-b bg-slate-50 rounded-t-[30px]">
-                <CardTitle className="flex items-center gap-2 justify-between">
-                  <div className="items-center flex gap-2">
-                    <Users className="w-5 h-5 text-blue-600" />
-                    Assignment Configuration
+              <CardHeader className="border-b border-slate-200/80 bg-slate-50/70 px-6 py-3.5 rounded-t-2xl">
+                <CardTitle className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 border border-blue-200/70">
+                      <Users className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 block">
+                        Assignment Configuration
+                      </span>
+                      <span className="text-xs font-normal text-slate-500 block mt-0.5">
+                        Configure assignee rules, roles, and distribution
+                        targets
+                      </span>
+                    </div>
                   </div>
+
                   {/* <Button
-                    variant="outline"
-                    onClick={() => setIsBucketBulkUploadOpen(true)}
-                  >
-                    <UploadCloud className="mr-2 h-4 w-4" /> Bulk Upload
-                  </Button> */}
-                </CardTitle>{" "}
+      variant="outline"
+      onClick={() => setIsBucketBulkUploadOpen(true)}
+    >
+      <UploadCloud className="mr-2 h-4 w-4" /> Bulk Upload
+    </Button> */}
+                </CardTitle>
               </CardHeader>
               <CardContent className="p-6 space-y-5">
                 {assignmentMode === "Role" ? (
@@ -694,13 +710,13 @@ const PendingBucketRequest = () => {
                       options={roles
                         .filter(
                           (r) =>
-                            !["admin", "owner", "member"].includes(
+                            !["owner", "member"].includes(
                               r.name?.toLowerCase(),
                             ),
                         )
                         .map((r) => ({
                           value: r._id,
-                          label: r.name,
+                          label: r.displayName || r.name,
                         }))}
                     />
                   </div>
@@ -974,10 +990,19 @@ const PendingBucketRequest = () => {
             <Card className="rounded-[30px] border-0 shadow-xl sticky top-5 overflow-hidden">
               <div className="h-2 bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-500" />
 
-              <CardHeader className="border-b bg-slate-50">
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="w-5 h-5 text-blue-600" />
-                  Assignee Preview
+              <CardHeader className="border-b border-slate-200/80 bg-slate-50/70 px-6 py-3.5 rounded-t-2xl">
+                <CardTitle className="flex items-center gap-3">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 border border-blue-200/70">
+                    <Users className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 block">
+                      Assignee Preview
+                    </span>
+                    <span className="text-xs font-normal text-slate-500 block mt-0.5">
+                      Review resolved assignees before saving configuration
+                    </span>
+                  </div>
                 </CardTitle>
               </CardHeader>
 

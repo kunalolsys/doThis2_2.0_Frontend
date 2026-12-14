@@ -482,7 +482,7 @@ export default function OpenFormResponses() {
           </div>
         </CardHeader>
 
-        <CardContent className="pt-4 space-y-4">
+        <CardContent className=" space-y-4">
           {/* Sequential Workflow Filter Toolbar */}
           <div className="rounded-xl border border-slate-200/90 bg-white shadow-2xs p-3 bg-gradient-to-b from-slate-50/70 to-white">
             <div className="flex flex-wrap items-end gap-3">

@@ -2004,66 +2004,46 @@ export default function OpenFormBuilder() {
         )}
 
         {/* Header */}
-        <div style={{ marginBottom: 24 }}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "flex-start",
-              justifyContent: "space-between",
-              flexWrap: "wrap",
-              gap: 12,
-              marginBottom: 20,
-            }}
-          >
-            <div>
+        <div className="mb-6">
+          {/* Top Enterprise Header Bar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 bg-white/70 px-6 py-4 rounded-2xl shadow-2xs mb-4">
+            {/* Left: Icon Badge + Title & Subtitle */}
+            <div className="flex items-center gap-3.5">
               <div
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
                 style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12,
-                  marginBottom: 4,
+                  background: `linear-gradient(135deg, ${T.accent}, #4F46E5)`,
                 }}
               >
-                <div
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 12,
-                    background: `linear-gradient(135deg,${T.accent},#4F46E5)`,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Zap size={20} color="#fff" />
-                </div>
-                <div>
-                  <h1
-                    style={{
-                      fontSize: 22,
-                      fontWeight: 800,
-                      color: T.text,
-                      margin: 0,
-                      letterSpacing: "-0.5px",
-                    }}
-                  >
+                <Zap className="h-5 w-5 text-white" />
+              </div>
+
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 m-0">
                     Open Form Builder
                   </h1>
-                  <p
-                    style={{
-                      fontSize: 12,
-                      color: T.muted,
-                      margin: 0,
-                      marginTop: 2,
-                    }}
-                  >
-                    Build dynamic public forms that auto-launch FMS workflows on
-                    submission
-                  </p>
+                  <span className="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 border border-indigo-200/70">
+                    FMS Triggers
+                  </span>
                 </div>
+                <p className="text-xs text-slate-500 mt-0.5 m-0">
+                  Build dynamic public forms that auto-launch FMS workflows on
+                  submission
+                </p>
               </div>
             </div>
-            <div style={{ display: "flex", gap: 8 }}>
+
+            {/* Right: Unified Action Toolbar */}
+            <div className="flex flex-wrap items-center gap-2">
+              <Btn
+                variant="secondary"
+                size="sm"
+                onClick={() => Promise.all([fetchTempl(), fetchForms()])}
+              >
+                <RefreshCw size={13} /> Refresh
+              </Btn>
+
               {canCreate && (
                 <Btn
                   variant="primary"
@@ -2076,71 +2056,53 @@ export default function OpenFormBuilder() {
                   <Plus size={14} /> Create New Form
                 </Btn>
               )}
-
-              <Btn
-                variant="secondary"
-                size="sm"
-                onClick={() => Promise.all([fetchTempl(), fetchForms()])}
-              >
-                <RefreshCw size={13} /> Refresh
-              </Btn>
             </div>
           </div>
 
           {/* Tabs Navigation */}
-          <div
-            style={{
-              display: "flex",
-              gap: 4,
-              background: T.card,
-              padding: 5,
-              borderRadius: 14,
-              border: `1px solid ${T.border}`,
-              width: "fit-content",
-              boxShadow: "0 1px 4px rgba(0,0,0,0.05)",
-            }}
-          >
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 shadow-2xs">
             {TABS.filter(({ visible }) => visible).map(
-              ({ id, label, icon: Icon, badge }) => (
-                <button
-                  key={id}
-                  onClick={() => setTab(id)}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 7,
-                    padding: "8px 16px",
-                    borderRadius: 10,
-                    border: "none",
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    fontFamily: "inherit",
-                    background: tab === id ? T.accent : "transparent",
-                    color: tab === id ? "#fff" : T.muted,
-                    transition: "all 0.15s",
-                    position: "relative",
-                  }}
-                >
-                  <Icon size={14} />
-                  {label}
-                  {badge > 0 && (
-                    <span
-                      style={{
-                        background:
-                          tab === id ? "rgba(255,255,255,0.25)" : T.accentL,
-                        color: tab === id ? "#fff" : T.accent,
-                        fontSize: 10,
-                        fontWeight: 800,
-                        padding: "1px 6px",
-                        borderRadius: 20,
-                      }}
-                    >
-                      {badge}
-                    </span>
-                  )}
-                </button>
-              ),
+              ({ id, label, icon: Icon, badge }) => {
+                const isActive = tab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setTab(id)}
+                    style={
+                      isActive
+                        ? { background: T.accent, color: "#fff" }
+                        : undefined
+                    }
+                    className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                      isActive
+                        ? "shadow-xs"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{label}</span>
+                    {badge > 0 && (
+                      <span
+                        style={
+                          isActive
+                            ? {
+                                background: "rgba(255,255,255,0.22)",
+                                color: "#fff",
+                              }
+                            : {
+                                background: T.accentL,
+                                color: T.accent,
+                              }
+                        }
+                        className="inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none"
+                      >
+                        {badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              },
             )}
           </div>
         </div>

@@ -379,7 +379,7 @@ export default function UnifiedReport() {
           </div>
         </CardHeader>
 
-        <CardContent className="pt-4 space-y-5">
+        <CardContent className="space-y-5">
           {/* Controls & Reactive Filters Toolbar */}
           <div className="flex flex-wrap items-end justify-between gap-3 bg-gray-50 p-3.5 rounded-xl border border-gray-200/80">
             <div className="flex flex-wrap items-end gap-3 flex-1">

@@ -47,7 +47,7 @@ const isActionDisabledForSubmodule = (submoduleKey, actionKey) => {
     submoduleKey === "role_view" ||
     submoduleKey === "upcoming_ongoing_fms" ||
     submoduleKey === "mis_reports" ||
-    submoduleKey === "fms_reports"||
+    submoduleKey === "fms_reports" ||
     submoduleKey === "combine_reports"
   ) {
     return actionKey !== "read";
@@ -477,38 +477,50 @@ const RolesPermissions = () => {
   return (
     <div className="w-full min-h-screen bg-slate-100/60 text-slate-800 flex flex-col font-sans">
       {/* HEADER BAR */}
-      <header className="w-full bg-white border-b border-slate-200/80 px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shrink-0 shadow-2xs">
+      <header className="w-full border-b border-slate-200/80 bg-white/80 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 shadow-2xs">
+        {/* Left: Icon Badge + Title & Subtitle */}
         <div className="flex items-center gap-3.5">
-          <div className="p-2.5 bg-indigo-600 text-white rounded-2xl shadow-md shadow-indigo-600/20">
-            <ShieldCheck className="w-6 h-6" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
+            <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              Roles & Permissions Studio
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+                Roles & Permissions Studio
+              </h1>
+              <span className="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 border border-indigo-200/70">
+                Access Control
+              </span>
+            </div>
             <p className="text-xs text-slate-500 mt-0.5">
               Manage module and submodule level CRUD permissions
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        {/* Right: Unified Action Toolbar */}
+        <div className="flex flex-wrap items-center gap-2">
           {canCreate && (
             <Button
+              type="button"
+              variant="outline"
               onClick={startCreateRole}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold h-10 px-5 rounded-xl shadow-xs transition-all"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 transition-all cursor-pointer"
             >
-              <Plus className="mr-1.5 h-4 w-4" /> Add Custom Role
+              <Plus className="h-3.5 w-3.5 text-indigo-600" />
+              <span>Add Custom Role</span>
             </Button>
           )}
+
           {(canUpdate || canCreate) && (
             <Button
+              type="button"
               onClick={handleSave}
               disabled={isSubmitting}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold h-10 px-6 rounded-xl shadow-xs transition-all"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
             >
-              <Save className="mr-1.5 h-4 w-4" />
-              {isSubmitting ? "Saving..." : "Save Privileges"}
+              <Save className="h-3.5 w-3.5" />
+              <span>{isSubmitting ? "Saving..." : "Save Privileges"}</span>
             </Button>
           )}
         </div>
@@ -656,7 +668,7 @@ const RolesPermissions = () => {
               const isParentFullySelected = parent.submodules.every((sub) =>
                 ACTIONS.every((act) => permissionMatrix[sub.key]?.[act.key]),
               );
-              console.log(parent.key)
+              console.log(parent.key);
               if (parent.key == "module_management") {
                 return null; // Skip rendering the "module_management" parent module
               }

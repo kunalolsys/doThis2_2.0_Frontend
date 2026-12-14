@@ -578,22 +578,27 @@ const BucketCreation = () => {
   return (
     <div className="min-h-screen bg-[#f4f7fb] p-6">
       <div className="mx-auto space-y-6">
-        <div className="relative overflow-hidden rounded-[36px] bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 p-8 shadow-2xl">
-          <div className="absolute right-[-50px] top-[-50px] opacity-10">
-            <Sparkles className="w-80 h-80 text-white" />
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 px-6 py-4 shadow-md">
+          <div className="pointer-events-none absolute -right-8 -top-10 opacity-10">
+            <Sparkles className="h-44 w-44 text-white" />
           </div>
 
-          <div className="relative z-10 flex items-start gap-5">
-            <div className="bg-white/20 backdrop-blur-xl p-4 rounded-3xl border border-white/20">
-              <ShieldCheck className="w-8 h-8 text-white" />
+          <div className="relative z-10 flex items-center gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur-md border border-white/25">
+              <ShieldCheck className="h-5 w-5 text-white" />
             </div>
 
-            <div>
-              <h1 className="text-4xl font-bold text-white tracking-tight">
-                {isEditMode ? "Edit Task Bucket" : "Create Task Bucket"}
-              </h1>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                  {isEditMode ? "Edit Task Bucket" : "Create Task Bucket"}
+                </h1>
+                <span className="hidden sm:inline-flex items-center rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white border border-white/20">
+                  Workflow
+                </span>
+              </div>
 
-              <p className="text-blue-100 mt-2 text-base max-w-3xl leading-relaxed">
+              <p className="text-blue-50/90 mt-0.5 text-xs sm:text-sm max-w-2xl truncate">
                 {isEditMode
                   ? "Update bucket details, assignment settings, schedules, dependencies, and execution configuration."
                   : "Create structured task buckets with assignment rules, schedules, dependencies, attachments, and execution workflows."}
@@ -606,18 +611,31 @@ const BucketCreation = () => {
           <div className="xl:col-span-3 space-y-6">
             <Card className="rounded-[30px] border-0 shadow-xl">
               <CardHeader className="border-b bg-slate-50 rounded-t-[30px]">
-                <CardTitle className="flex items-center gap-2 justify-between">
-                  <div className="items-center flex gap-2">
-                    <Users className="w-5 h-5 text-blue-600" />
-                    Assignment Configuration
+                <CardTitle className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 border border-blue-200/70">
+                      <Users className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <span className="text-base font-bold tracking-tight text-slate-900 block">
+                        Assignment Configuration
+                      </span>
+                      <span className="text-xs font-normal text-slate-500 block mt-0.5">
+                        Assign users, roles, or bulk import assignee mappings
+                      </span>
+                    </div>
                   </div>
+
                   <Button
+                    type="button"
                     variant="outline"
                     onClick={() => setIsBucketBulkUploadOpen(true)}
+                    className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 transition-all cursor-pointer"
                   >
-                    <UploadCloud className="mr-2 h-4 w-4" /> Bulk Upload
+                    <UploadCloud className="h-3.5 w-3.5 text-slate-500" />
+                    <span>Bulk Upload</span>
                   </Button>
-                </CardTitle>{" "}
+                </CardTitle>
               </CardHeader>
               <CardContent className="p-6 space-y-5">
                 {assignmentMode === "Role" ? (
@@ -634,13 +652,13 @@ const BucketCreation = () => {
                       options={roles
                         .filter(
                           (r) =>
-                            !["admin", "owner", "member"].includes(
+                            !["owner", "member"].includes(
                               r.name?.toLowerCase(),
                             ),
                         )
                         .map((r) => ({
                           value: r._id,
-                          label: r.name,
+                          label: r.displayName || r.name,
                         }))}
                     />
                   </div>
@@ -701,13 +719,22 @@ const BucketCreation = () => {
             </Card>
 
             <Card className="rounded-[30px] border-0 shadow-xl">
-              <CardHeader className="border-b bg-slate-50 rounded-t-[30px]">
-                <CardTitle className="flex items-center gap-2">
-                  <Flag className="w-5 h-5 text-indigo-600" />
-                  Task Details
+              <CardHeader className="border-b border-slate-200/80 bg-slate-50/70 px-6 py-3.5 rounded-t-2xl">
+                <CardTitle className="flex items-center gap-3">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-200/70">
+                    <Flag className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 block">
+                      Task Details
+                    </span>
+                    <span className="text-xs font-normal text-slate-500 block mt-0.5">
+                      Define core task title, description, priority, and
+                      metadata
+                    </span>
+                  </div>
                 </CardTitle>
               </CardHeader>
-
               <CardContent className="p-6 space-y-6 mt-3">
                 <div className="space-y-2">
                   <Label>Task Title</Label>
@@ -893,13 +920,21 @@ const BucketCreation = () => {
             <Card className="rounded-[30px] border-0 shadow-xl sticky top-5 overflow-hidden">
               <div className="h-2 bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-500" />
 
-              <CardHeader className="border-b bg-slate-50">
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="w-5 h-5 text-blue-600" />
-                  Assignee Preview
+              <CardHeader className="border-b border-slate-200/80 bg-slate-50/70 px-6 py-3.5">
+                <CardTitle className="flex items-center gap-3">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 border border-blue-200/70">
+                    <Users className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 block">
+                      Assignee Preview
+                    </span>
+                    <span className="text-xs font-normal text-slate-500 block mt-0.5">
+                      Review resolved assignees before saving configuration
+                    </span>
+                  </div>
                 </CardTitle>
               </CardHeader>
-
               <CardContent className="mt-2">
                 {/* ============================================== */}
                 {/* ROLE MODE */}

@@ -18,6 +18,7 @@ import {
   FileText,
   SlidersHorizontal,
   Clock,
+  Loader2,
 } from "lucide-react";
 
 import { Table, Tag, Checkbox, Empty, Input, Select } from "antd";
@@ -372,21 +373,30 @@ const TaskDistribution = () => {
         {/* HEADER */}
         {/* ====================================================== */}
 
-        <div className="rounded-[34px] bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 p-8 shadow-2xl">
-          <div className="flex items-start justify-between">
-            <div>
-              <h1 className="text-4xl font-bold text-white">
-                Bulk Task Distribution
-              </h1>
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 px-6 py-4 shadow-md">
+          <div className="pointer-events-none absolute -right-8 -top-10 opacity-10">
+            <Send className="h-44 w-44 text-white" />
+          </div>
 
-              <p className="text-blue-100 mt-2 max-w-3xl">
+          <div className="relative z-10 flex items-center gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur-md border border-white/25">
+              <Send className="h-5 w-5 text-white" />
+            </div>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                  Bulk Task Distribution
+                </h1>
+                <span className="hidden sm:inline-flex items-center rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white border border-white/20">
+                  Allocation
+                </span>
+              </div>
+
+              <p className="text-blue-50/90 mt-0.5 text-xs sm:text-sm max-w-2xl truncate">
                 Select task buckets and distribute tasks to employees reporting
                 under your management hierarchy.
               </p>
-            </div>
-
-            <div className="bg-white/20 p-4 rounded-3xl">
-              <Send className="w-8 h-8 text-white" />
             </div>
           </div>
         </div>
@@ -429,36 +439,51 @@ const TaskDistribution = () => {
 
           <div className="xl:col-span-2">
             <Card className="rounded-[28px] border-0 shadow-lg">
-              <CardHeader className="border-b bg-slate-50 rounded-t-[28px]">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <CardTitle className="flex items-center gap-2">
-                      <Briefcase className="w-5 h-5 text-indigo-600" />
-                      Reporting Team Members
-                    </CardTitle>
-
-                    <p className="text-sm text-slate-500 mt-1">
-                      Select employees and their target department to receive
-                      tasks
-                    </p>
+              <CardHeader className="border-b border-slate-200/80 bg-slate-50/70 px-6 py-4 rounded-t-2xl">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  {/* Left: Icon Badge + Title & Subtitle */}
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-200/70">
+                      <Briefcase className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-sm sm:text-base font-bold tracking-tight text-slate-900">
+                        Reporting Team Members
+                      </CardTitle>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Select employees and their target department to receive
+                        tasks
+                      </p>
+                    </div>
                   </div>
 
+                  {/* Right: Primary Action CTA */}
                   {canUpdate && (
                     <Button
+                      type="button"
                       disabled={
                         loading ||
                         !selectedBucket ||
                         Object.keys(selectedAssignments).length === 0
                       }
                       onClick={handleDistribute}
-                      className="rounded-xl"
+                      className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-50"
                     >
-                      {loading ? "Distributing..." : "Distribute Tasks"}
+                      {loading ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>Distributing...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-3.5 w-3.5" />
+                          <span>Distribute Tasks</span>
+                        </>
+                      )}
                     </Button>
                   )}
                 </div>
               </CardHeader>
-
               <CardContent className="p-5 mt-2">
                 {!selectedBucket ? (
                   <div className="h-[450px] flex items-center justify-center">

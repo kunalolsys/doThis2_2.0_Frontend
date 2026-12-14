@@ -28,9 +28,7 @@ const AttachmentUpload = ({ setFiles, fileList = [], setFileList }) => {
     setFileList(newFileList);
     if (setFiles) {
       setFiles(
-        newFileList
-          .map((file) => file.originFileObj || file)
-          .filter(Boolean)
+        newFileList.map((file) => file.originFileObj || file).filter(Boolean),
       );
     }
   };
@@ -133,21 +131,21 @@ const AttachmentUpload = ({ setFiles, fileList = [], setFileList }) => {
         onChange={handleChange}
         className="w-full block [&_.ant-upload]:w-full"
       >
-        <div className="group flex items-center justify-between w-full h-9 px-3 border border-slate-200 rounded-lg bg-white shadow-2xs hover:border-blue-500 hover:ring-2 hover:ring-blue-500/10 cursor-pointer transition-all">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs text-slate-500 truncate">
+        <div className="group flex items-center justify-between w-full h-10 px-3.5 border border-slate-200 rounded-xl bg-white shadow-2xs hover:border-blue-500 hover:ring-2 hover:ring-blue-500/10 cursor-pointer transition-all">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="text-xs sm:text-sm text-slate-500 truncate">
               {fileList?.length > 0
                 ? "Add more files..."
                 : "Choose files to upload..."}
             </span>
             {fileList?.length > 0 && (
-              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+              <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
                 {fileList.length} selected
               </span>
             )}
           </div>
 
-          <span className="shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 bg-blue-50 group-hover:bg-blue-100 px-2.5 py-1 rounded-md transition-colors">
+          <span className="shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 bg-blue-50 group-hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors">
             <UploadOutlined />
             Upload
           </span>
@@ -205,7 +203,7 @@ const AttachmentUpload = ({ setFiles, fileList = [], setFileList }) => {
                     handleChange({
                       file,
                       fileList: fileList.filter(
-                        (item) => item.uid !== file.uid
+                        (item) => item.uid !== file.uid,
                       ),
                     });
                   }}

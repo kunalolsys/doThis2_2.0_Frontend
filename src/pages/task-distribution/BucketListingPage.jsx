@@ -344,42 +344,50 @@ export default function BucketListingPage() {
       {/* ====================================================== */}
 
       <div className="mb-6">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-blue-600 flex items-center justify-center">
-              <Layers3 className="w-7 h-7 text-white" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 bg-white/60 px-6 py-4 rounded-t-2xl">
+          {/* Left: Icon Badge + Title & Subtitle */}
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
+              <Layers3 className="h-5 w-5" />
             </div>
-
             <div>
-              <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-                Task Buckets
-              </h1>
-
-              <p className="mt-1 text-sm text-slate-500">
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+                  Task Buckets
+                </h1>
+                <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200/70">
+                  Workflows
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
                 Manage and monitor task bucket records
               </p>
             </div>
           </div>
-          <div>
+
+          {/* Right: Unified Action Toolbar */}
+          <div className="flex flex-wrap items-center gap-2">
             <Button
+              type="button"
               variant="outline"
               onClick={handleExportBuckets}
-              className="h-10 rounded-xl bg-white me-1"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 transition-all cursor-pointer"
             >
-              <ExportOutlined size={15} />
-              Export
+              <ExportOutlined className="text-slate-500 text-xs" />
+              <span>Export</span>
             </Button>
+
             <Button
+              type="button"
               variant="outline"
               onClick={fetchBuckets}
               disabled={loading}
-              className="h-10 rounded-xl bg-white"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 transition-all cursor-pointer disabled:opacity-60"
             >
               <RefreshCcw
-                size={15}
-                className={`mr-2 ${loading ? "animate-spin" : ""}`}
+                className={`h-3.5 w-3.5 text-slate-500 ${loading ? "animate-spin" : ""}`}
               />
-              Refresh
+              <span>Refresh</span>
             </Button>
           </div>
         </div>
