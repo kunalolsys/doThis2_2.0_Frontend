@@ -294,8 +294,12 @@ const TaskProgress = ({ completed, total }) => {
 };
 
 // Stats Cards Component
-const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
-  // if (!allTaskCounts) return;
+const StatsCards = ({
+  allTaskCounts,
+  selectedStat,
+  onStatClick,
+  isLoading,
+}) => {
   const getCardClass = (type, color) => `
     cursor-pointer transition-all duration-200 transform hover:scale-105
     ${selectedStat === type ? `ring-2 ring-${color}-500 shadow-lg` : ""}
@@ -313,9 +317,13 @@ const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
               <p className="text-sm font-medium text-blue-600">
                 Total Assigned
               </p>
-              <p className="text-2xl font-bold text-blue-700">
-                {allTaskCounts?.total || 0}
-              </p>
+              {isLoading ? (
+                <div className="mt-1.5 h-7 w-14 rounded-md bg-blue-200/80 animate-pulse" />
+              ) : (
+                <p className="text-2xl font-bold text-blue-700">
+                  {allTaskCounts?.total || 0}
+                </p>
+              )}
             </div>
             <div className="p-2 bg-blue-100 rounded-lg">
               <FileText className="h-6 w-6 text-blue-600" />
@@ -331,9 +339,13 @@ const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-yellow-700">Pending</p>
-              <p className="text-2xl font-bold text-yellow-800">
-                {allTaskCounts?.counts?.Pending || 0}
-              </p>
+              {isLoading ? (
+                <div className="mt-1.5 h-7 w-14 rounded-md bg-yellow-200/90 animate-pulse" />
+              ) : (
+                <p className="text-2xl font-bold text-yellow-800">
+                  {allTaskCounts?.counts?.Pending || 0}
+                </p>
+              )}
             </div>
 
             <div className="p-2 bg-yellow-200 rounded-lg">
@@ -350,9 +362,13 @@ const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-red-600">Overdue</p>
-              <p className="text-2xl font-bold text-red-700">
-                {allTaskCounts?.counts?.Overdue || 0}
-              </p>
+              {isLoading ? (
+                <div className="mt-1.5 h-7 w-14 rounded-md bg-red-200/80 animate-pulse" />
+              ) : (
+                <p className="text-2xl font-bold text-red-700">
+                  {allTaskCounts?.counts?.Overdue || 0}
+                </p>
+              )}
             </div>
             <div className="p-2 bg-red-100 rounded-lg">
               <AlertCircle className="h-6 w-6 text-red-600" />
@@ -368,9 +384,13 @@ const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-green-600">Completed</p>
-              <p className="text-2xl font-bold text-green-700">
-                {allTaskCounts?.counts?.Completed || 0}
-              </p>
+              {isLoading ? (
+                <div className="mt-1.5 h-7 w-14 rounded-md bg-green-200/80 animate-pulse" />
+              ) : (
+                <p className="text-2xl font-bold text-green-700">
+                  {allTaskCounts?.counts?.Completed || 0}
+                </p>
+              )}
             </div>
             <div className="p-2 bg-green-100 rounded-lg">
               <CheckCircle2 className="h-6 w-6 text-green-600" />
@@ -689,6 +709,7 @@ const PCView = () => {
   const [managers, setManagers] = useState([]);
   const [srManagers, setSrManagers] = useState([]);
   const [allUsers, setAllUsers] = useState([]);
+  const [statsLoading, setStatsLoading] = useState(true);
 
   // Dialog states for new actions
   const [isChecklistDialogOpen, setIsChecklistDialogOpen] = useState(false);
@@ -792,6 +813,8 @@ const PCView = () => {
   const [allTaskCounts, setAllTaskCounts] = useState(null);
 
   const fetchTasksForDashboard = async () => {
+    if (!currentUser?._id) return;
+    setStatsLoading(true);
     try {
       const res = await dispatch(
         fetchTasksWithStats({
@@ -802,6 +825,8 @@ const PCView = () => {
       setAllTaskCounts(res);
     } catch (error) {
       console.log(error);
+    } finally {
+      setStatsLoading(false);
     }
   };
 
@@ -1556,6 +1581,9 @@ const PCView = () => {
       <div className="border rounded-lg bg-white overflow-hidden">
         <Table
           storageKey={`pc-tasks-${engineViewTab}-${dynamicFmsHeaders.length}`}
+          isLoading={status === "loading"}
+          loadingText="Loading tasks..."
+          emptyMessage="No tasks found."
           sortConfig={sortConfig}
           onSort={(nextSort) => {
             setSortConfig(nextSort);
@@ -1564,21 +1592,7 @@ const PCView = () => {
         >
           <CommonTableHeaders />
           <TableBody>
-            {fetchedTasks.length > 0 ? (
-              fetchedTasks.map((task, index) => renderCommonRow(task, index))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={
-                    12 +
-                    (engineViewTab === "fms" ? dynamicFmsHeaders.length : 0)
-                  }
-                  className="text-center py-8 text-gray-500"
-                >
-                  No tasks found.
-                </TableCell>
-              </TableRow>
-            )}
+            {fetchedTasks.map((task, index) => renderCommonRow(task, index))}
           </TableBody>
         </Table>
       </div>
@@ -1602,13 +1616,10 @@ const PCView = () => {
             allTaskCounts={allTaskCounts}
             selectedStat={selectedStatFilter}
             onStatClick={handleStatClick}
+            isLoading={statsLoading}
           />
 
-          <Tabs
-            value={activeTab}
-            onValueChange={handleTabChange}
-            // className="space-y-6"
-          >
+          <Tabs value={activeTab} onValueChange={handleTabChange}>
             <TabsList className="grid w-full grid-cols-4 p-1 bg-gray-100 rounded-lg">
               <TabsTrigger value="today">Today's Task</TabsTrigger>
               <TabsTrigger value="upcoming">Upcoming Tasks</TabsTrigger>
@@ -1644,47 +1655,30 @@ const PCView = () => {
               }}
             />
 
-            {status === "loading" && (
-              <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-                <div className="flex items-center justify-center h-11 w-11 rounded-full bg-indigo-50 border border-indigo-100 shadow-2xs mb-2.5">
-                  <RefreshCcw className="h-5 w-5 text-indigo-600 animate-spin" />
-                </div>
-                <p className="text-sm font-semibold text-slate-800 tracking-tight">
-                  Loading...
-                </p>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Please wait while we fetch the latest data
-                </p>
-              </div>
-            )}
-            {status !== "loading" && (
-              <>
-                <TabsContent value="today" className="">
-                  {renderTableContent()}
-                </TabsContent>
+            <TabsContent value="today" className="">
+              {renderTableContent()}
+            </TabsContent>
 
-                <TabsContent value="upcoming" className="">
-                  {renderTableContent()}
-                </TabsContent>
+            <TabsContent value="upcoming" className="">
+              {renderTableContent()}
+            </TabsContent>
 
-                <TabsContent value="completed" className="">
-                  {renderTableContent()}
-                </TabsContent>
+            <TabsContent value="completed" className="">
+              {renderTableContent()}
+            </TabsContent>
 
-                <TabsContent value="escalated" className="">
-                  {renderTableContent()}
-                </TabsContent>
+            <TabsContent value="escalated" className="">
+              {renderTableContent()}
+            </TabsContent>
 
-                <Pagination
-                  totalItems={totalTasks || 0}
-                  itemsPerPage={localItemsPerPage}
-                  setItemsPerPage={setLocalItemsPerPage}
-                  currentPage={localCurrentPage}
-                  onPageChange={setLocalCurrentPage}
-                  isLoading={status === "loading"}
-                />
-              </>
-            )}
+            <Pagination
+              totalItems={totalTasks || 0}
+              itemsPerPage={localItemsPerPage}
+              setItemsPerPage={setLocalItemsPerPage}
+              currentPage={localCurrentPage}
+              onPageChange={setLocalCurrentPage}
+              isLoading={status === "loading"}
+            />
           </Tabs>
         </div>
       </div>
@@ -1866,29 +1860,11 @@ const PCView = () => {
         </DialogContent>
       </Dialog>
 
-      {/* <Dialog
-        open={isDescriptionDialogOpen}
-        onOpenChange={setIsDescriptionDialogOpen}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Full Description</DialogTitle>
-          </DialogHeader>
-          <div className="py-4">
-            <p className="text-sm text-gray-700">{fullDescription}</p>
-          </div>
-          <DialogFooter>
-            <Button onClick={() => setIsDescriptionDialogOpen(false)}>
-              OK
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog> */}
       <DescriptionDialog
         open={isDescriptionDialogOpen}
         onOpenChange={setIsDescriptionDialogOpen}
         description={fullDescription}
-        title="Task Description" // Optional (default: "Description")
+        title="Task Description"
       />
       <Dialog open={reopenModalOpen} onOpenChange={setReopenModalOpen}>
         <DialogContent className="sm:max-w-md">

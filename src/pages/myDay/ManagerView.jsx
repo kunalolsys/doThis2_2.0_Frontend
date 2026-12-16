@@ -293,8 +293,12 @@ const TaskProgress = ({ completed, total }) => {
 };
 
 // Stats Cards Component
-const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
-  // if (!allTaskCounts) return null;
+const StatsCards = ({
+  allTaskCounts,
+  selectedStat,
+  onStatClick,
+  isLoading,
+}) => {
   const getCardClass = (type, color) => `
     cursor-pointer transition-all duration-200 transform hover:scale-105
     ${selectedStat === type ? `ring-2 ring-${color}-500 shadow-lg scale-105` : ""}
@@ -312,9 +316,13 @@ const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
               <p className="text-sm font-medium text-blue-600">
                 Total Assigned
               </p>
-              <p className="text-2xl font-bold text-blue-700">
-                {allTaskCounts?.total || 0}
-              </p>
+              {isLoading ? (
+                <div className="mt-1.5 h-7 w-14 rounded-md bg-blue-200/80 animate-pulse" />
+              ) : (
+                <p className="text-2xl font-bold text-blue-700">
+                  {allTaskCounts?.total || 0}
+                </p>
+              )}
             </div>
             <div className="p-2 bg-blue-100 rounded-lg">
               <FileText className="h-6 w-6 text-blue-600" />
@@ -330,9 +338,13 @@ const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-yellow-700">Pending</p>
-              <p className="text-2xl font-bold text-yellow-800">
-                {allTaskCounts?.counts?.Pending || 0}
-              </p>
+              {isLoading ? (
+                <div className="mt-1.5 h-7 w-14 rounded-md bg-yellow-200/90 animate-pulse" />
+              ) : (
+                <p className="text-2xl font-bold text-yellow-800">
+                  {allTaskCounts?.counts?.Pending || 0}
+                </p>
+              )}
             </div>
 
             <div className="p-2 bg-yellow-200 rounded-lg">
@@ -349,9 +361,13 @@ const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-red-600">Overdue</p>
-              <p className="text-2xl font-bold text-red-700">
-                {allTaskCounts?.counts?.Overdue || 0}
-              </p>
+              {isLoading ? (
+                <div className="mt-1.5 h-7 w-14 rounded-md bg-red-200/80 animate-pulse" />
+              ) : (
+                <p className="text-2xl font-bold text-red-700">
+                  {allTaskCounts?.counts?.Overdue || 0}
+                </p>
+              )}
             </div>
             <div className="p-2 bg-red-100 rounded-lg">
               <AlertCircle className="h-6 w-6 text-red-600" />
@@ -367,9 +383,13 @@ const StatsCards = ({ allTaskCounts, selectedStat, onStatClick }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-green-600">Completed</p>
-              <p className="text-2xl font-bold text-green-700">
-                {allTaskCounts?.counts?.Completed || 0}
-              </p>
+              {isLoading ? (
+                <div className="mt-1.5 h-7 w-14 rounded-md bg-green-200/80 animate-pulse" />
+              ) : (
+                <p className="text-2xl font-bold text-green-700">
+                  {allTaskCounts?.counts?.Completed || 0}
+                </p>
+              )}
             </div>
             <div className="p-2 bg-green-100 rounded-lg">
               <CheckCircle2 className="h-6 w-6 text-green-600" />
@@ -756,6 +776,7 @@ const ManagerView = () => {
   const [templates, setTemplates] = useState([]);
   const [selectedTemplate, setSelectedTemplate] = useState("all");
   const [loading, setLoading] = useState(false);
+  const [statsLoading, setStatsLoading] = useState(true);
 
   // Bidirectional Synchronization: Dropdown Select -> Stats Card Selection
   const handleDropdownStatusChange = (val) => {
@@ -880,25 +901,25 @@ const ManagerView = () => {
     const roleName = currentUser?.role?.name;
 
     switch (roleName) {
-      case "Manager":
+      case "manager":
         return {
           title: "Manager View",
           description:
             "Monitor team task progress, pending approvals, and daily workflow deadlines",
         };
-      case "Sr. Manager":
+      case "sr._manager":
         return {
           title: "Sr. Manager View",
           description:
             "Oversee department-wide tasks, escalations, and team performance across managers",
         };
-      case "Owner":
+      case "owner":
         return {
           title: "Owner View",
           description:
             "Track organization-wide operations, task completion trends, and critical bottlenecks",
         };
-      case "Admin":
+      case "admin":
         return {
           title: "Admin View",
           description:
@@ -924,6 +945,8 @@ const ManagerView = () => {
   const [allTaskCounts, setAllTaskCounts] = useState(null);
 
   const fetchTasksForDashboard = async () => {
+    if (!currentUser?._id) return;
+    setStatsLoading(true);
     try {
       const res = await dispatch(
         fetchTasksWithStats({
@@ -934,6 +957,8 @@ const ManagerView = () => {
       setAllTaskCounts(res);
     } catch (error) {
       console.log(error);
+    } finally {
+      setStatsLoading(false);
     }
   };
 
@@ -1704,6 +1729,9 @@ const ManagerView = () => {
       <div className="border rounded-lg bg-white overflow-hidden">
         <Table
           storageKey={`manager-tasks-${engineViewTab}-${selectedTemplate || "all"}-${dynamicFmsHeaders.length}`}
+          isLoading={status === "loading"}
+          loadingText="Loading tasks..."
+          emptyMessage="No tasks found."
           sortConfig={sortConfig}
           onSort={(nextSort) => {
             setSortConfig(nextSort);
@@ -1712,21 +1740,7 @@ const ManagerView = () => {
         >
           <CommonTableHeaders />
           <TableBody>
-            {fetchedTasks.length > 0 ? (
-              fetchedTasks.map((task, index) => renderCommonRow(task, index))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={
-                    13 +
-                    (engineViewTab === "fms" ? dynamicFmsHeaders.length : 0)
-                  }
-                  className="text-center py-8 text-gray-500"
-                >
-                  No tasks found.
-                </TableCell>
-              </TableRow>
-            )}
+            {fetchedTasks.map((task, index) => renderCommonRow(task, index))}
           </TableBody>
         </Table>
       </div>
@@ -1756,6 +1770,7 @@ const ManagerView = () => {
             allTaskCounts={allTaskCounts}
             selectedStat={selectedStatFilter}
             onStatClick={handleStatClick}
+            isLoading={statsLoading}
           />
 
           <Tabs value={activeTab} onValueChange={handleTabChange}>
@@ -2003,29 +2018,11 @@ const ManagerView = () => {
         </DialogContent>
       </Dialog>
 
-      {/* <Dialog
-        open={isDescriptionDialogOpen}
-        onOpenChange={setIsDescriptionDialogOpen}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Full Description</DialogTitle>
-          </DialogHeader>
-          <div className="py-4">
-            <p className="text-sm text-gray-700">{fullDescription}</p>
-          </div>
-          <DialogFooter>
-            <Button onClick={() => setIsDescriptionDialogOpen(false)}>
-              OK
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog> */}
       <DescriptionDialog
         open={isDescriptionDialogOpen}
         onOpenChange={setIsDescriptionDialogOpen}
         description={fullDescription}
-        title="Task Description" // Optional (default: "Description")
+        title="Task Description"
       />
       <Dialog open={reopenModalOpen} onOpenChange={setReopenModalOpen}>
         <DialogContent className="sm:max-w-md">

@@ -1948,7 +1948,13 @@ export default function OpenFormBuilder() {
       },
     ]);
   }, []);
-
+  const triggeredIds = useMemo(
+    () =>
+      (templates || [])
+        .filter((t) => Boolean(t?.isTriggeredFms))
+        .map((t) => String(t._id)),
+    [templates],
+  );
   return (
     <div
       style={{
@@ -2162,9 +2168,27 @@ export default function OpenFormBuilder() {
                       allowClear
                     >
                       {templates.map((t) => {
-                        const isLinked = linkedTemplateIds.includes(t._id);
+                        const idStr = String(t._id);
+                        const isLinked = (linkedTemplateIds || [])
+                          .map(String)
+                          .includes(idStr);
+                        const isTriggered = triggeredIds.includes(idStr);
+
+                        const badge =
+                          isLinked && isTriggered
+                            ? "(Already Linked · Triggered FMS)"
+                            : isTriggered
+                              ? "(Triggered FMS)"
+                              : isLinked
+                                ? "(Already Linked)"
+                                : "";
+
                         return (
-                          <Option key={t._id} value={t._id} disabled={isLinked}>
+                          <Option
+                            key={t._id}
+                            value={t._id}
+                            disabled={isLinked || isTriggered}
+                          >
                             <div
                               style={{
                                 display: "flex",
@@ -2173,7 +2197,7 @@ export default function OpenFormBuilder() {
                               }}
                             >
                               <span>{t.templateName}</span>
-                              {isLinked && (
+                              {badge && (
                                 <span
                                   style={{
                                     fontSize: 11,
@@ -2182,7 +2206,7 @@ export default function OpenFormBuilder() {
                                     marginLeft: 8,
                                   }}
                                 >
-                                  (Already Linked)
+                                  {badge}
                                 </span>
                               )}
                             </div>
