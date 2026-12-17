@@ -898,8 +898,11 @@ const ManagerView = () => {
   }, [socket]);
 
   const getViewDetails = () => {
-    const roleName = currentUser?.role?.name;
-
+    const roleName = (
+      currentUser?.role?.name ||
+      currentUser?.role?.displayName ||
+      ""
+    ).toLowerCase();
     switch (roleName) {
       case "manager":
         return {

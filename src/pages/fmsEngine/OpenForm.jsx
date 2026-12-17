@@ -31,7 +31,7 @@ import {
   Paperclip,
   FileSpreadsheet,
 } from "lucide-react";
-import { Modal, Select } from "antd";
+import { Modal, Select ,Tooltip} from "antd";
 
 const { Option } = Select;
 import { fetchTemplates } from "../../redux/slices/fms/fmsSlice";
@@ -2162,7 +2162,12 @@ export default function OpenFormBuilder() {
                       }
                       loading={loadingTpl}
                       showSearch
-                      optionFilterProp="children"
+                      optionFilterProp="label"
+                      filterOption={(input, option) =>
+                        (option?.label ?? "")
+                          .toLowerCase()
+                          .includes(input.toLowerCase())
+                      }
                       style={{ width: "100%" }}
                       size="large"
                       allowClear
@@ -2183,10 +2188,14 @@ export default function OpenFormBuilder() {
                                 ? "(Already Linked)"
                                 : "";
 
+                        const displayLabel =
+                          `${t.templateName} ${badge}`.trim();
+
                         return (
                           <Option
                             key={t._id}
                             value={t._id}
+                            label={displayLabel}
                             disabled={isLinked || isTriggered}
                           >
                             <div
@@ -2194,16 +2203,37 @@ export default function OpenFormBuilder() {
                                 display: "flex",
                                 justifyContent: "space-between",
                                 alignItems: "center",
+                                gap: 8,
+                                width: "100%",
+                                minWidth: 0,
                               }}
                             >
-                              <span>{t.templateName}</span>
+                              <Tooltip
+                                title={t.templateName}
+                                placement="topLeft"
+                                mouseEnterDelay={0.4}
+                              >
+                                <span
+                                  style={{
+                                    flex: 1,
+                                    minWidth: 0,
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  {t.templateName}
+                                </span>
+                              </Tooltip>
+
                               {badge && (
                                 <span
                                   style={{
+                                    flexShrink: 0,
+                                    whiteSpace: "nowrap",
                                     fontSize: 11,
                                     color: T.amber,
                                     fontWeight: 600,
-                                    marginLeft: 8,
                                   }}
                                 >
                                   {badge}

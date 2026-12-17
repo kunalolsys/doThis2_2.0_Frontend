@@ -77,7 +77,7 @@ const FmsTemplates = () => {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const currentUser = useSelector((state) => state.users.currentUser);
-  const role = currentUser?.role?.name;
+  const role = currentUser?.role?.name?.toLowerCase();
   const { permissions, isSuper } = useSelector((state) => state.permissions);
   const [loadingTemplates, setLoadingTemplates] = useState(false);
   // Destructure clean capability flags
@@ -381,7 +381,7 @@ const FmsTemplates = () => {
             onChange={(e) => (reason = e.target.value)}
           />
 
-          {role == "Admin" && (
+          {role == "admin" && (
             <Checkbox onChange={(e) => (forceDelete = e.target.checked)}>
               Force delete (remove even if instances exist)
             </Checkbox>
@@ -614,7 +614,7 @@ const FmsTemplates = () => {
                                   <Eye className="h-4 w-4" />
                                 </Link>
 
-                                {canUpdate && role === "Admin" && (
+                                {canUpdate && role === "admin" && (
                                   <Link
                                     to={`/fms-engine/edit-template/${template._id}`}
                                     className="h-8 w-8 bg-blue-100 text-blue-600 rounded-md flex items-center justify-center hover:bg-blue-200 transition-colors duration-200"
@@ -626,8 +626,8 @@ const FmsTemplates = () => {
                               </div>
 
                               {canDelete &&
-                                (role === "Sr. Manager" ||
-                                  role === "Admin") && (
+                                (role === "sr. manager" ||
+                                  role === "admin") && (
                                   <Popconfirm
                                     title="Delete Template"
                                     description="Are you sure you want to delete this template?"

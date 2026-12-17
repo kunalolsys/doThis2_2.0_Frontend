@@ -245,31 +245,24 @@ const FmsLaunch = () => {
                   templates
                     .filter((items) => !items.isLaunched)
                     .map((items) => {
+                      const isTriggered = Boolean(items.isTriggeredFms);
+
                       return (
                         <SelectItem
                           key={items.id || items._id}
                           value={items.id || items._id}
-                          disabled={items.isLaunched}
+                          disabled={items.isLaunched || isTriggered}
                         >
-                          <div className="flex items-center justify-between w-full">
+                          <div className="flex items-center justify-between w-full gap-2">
                             {/* Left: Name */}
                             <span>
                               {items.fmsId} - {items.templateName}
                             </span>
 
                             {/* Right: Badge */}
-                            {items.isLaunched && (
-                              <span
-                                className={cn(
-                                  "ml-2 px-2 py-0.5 text-xs rounded-md font-medium",
-                                  items.isLaunched
-                                    ? "bg-green-100 text-green-700"
-                                    : "bg-yellow-100 text-yellow-700",
-                                )}
-                              >
-                                {items.isLaunched
-                                  ? "Already Launched"
-                                  : "Draft"}
+                            {isTriggered && (
+                              <span className="ml-2 px-2 py-0.5 text-xs rounded-md font-medium bg-amber-100 text-amber-700 border border-amber-200">
+                                Already linked in another FMS
                               </span>
                             )}
                           </div>

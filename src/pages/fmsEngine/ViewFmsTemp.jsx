@@ -10,6 +10,7 @@ import {
   FilePlus,
   Check,
   Pencil,
+  FileText,
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
@@ -71,6 +72,7 @@ const initialTask = {
   decisionStep: false,
   decisionYesAction: "",
   triggerFmsTemplate: "",
+  triggerFormSource: "parent_form",
   formFields: [],
 };
 
@@ -100,7 +102,7 @@ const mapTasksToUI = (apiTasks) => {
     decisionYesAction: task.decisionYesAction || "",
     triggerFmsTemplate:
       task.triggerFmsTemplate?._id || task.triggerFmsTemplate || "",
-
+    triggerFormSource: task.triggerFormSource || "parent_form",
     formFields: task.createdForm || [],
   }));
 };
@@ -311,6 +313,10 @@ const ViewFmsTemp = () => {
                 isDecisionStep && task.decisionYesAction === "trigger_fms"
                   ? task.triggerFmsTemplate
                   : null,
+              triggerFormSource:
+                isDecisionStep && task.decisionYesAction === "trigger_fms"
+                  ? task.triggerFormSource || "parent_form"
+                  : null,
               checklist: task.checklistItems,
               createdForm: task.formFields,
             };
@@ -520,10 +526,12 @@ const ViewFmsTemp = () => {
     if (field === "decisionStep" && (value === false || value === "no")) {
       newTasks[index].decisionYesAction = "";
       newTasks[index].triggerFmsTemplate = "";
+      newTasks[index].triggerFormSource = "parent_form";
     }
 
     if (field === "decisionYesAction" && value !== "trigger_fms") {
       newTasks[index].triggerFmsTemplate = "";
+      newTasks[index].triggerFormSource = "parent_form";
     }
 
     setTasks(newTasks);
@@ -582,6 +590,10 @@ const ViewFmsTemp = () => {
           isDecisionStep && task.decisionYesAction === "trigger_fms"
             ? task.triggerFmsTemplate
             : null,
+        triggerFormSource:
+          isDecisionStep && task.decisionYesAction === "trigger_fms"
+            ? task.triggerFormSource || "parent_form"
+            : null,
         checklist: task.checklistItems,
         createdForm: task.formFields,
       };
@@ -610,18 +622,27 @@ const ViewFmsTemp = () => {
 
   return (
     <Card className="m-6 shadow-lg">
-      <CardHeader className="border-b">
-        <div className="flex justify-between items-center">
-          <div className="flex flex-col">
-            <CardTitle className="text-lg font-semibold">
-              View FMS Template
-            </CardTitle>
-
-            {templateCreated && (
-              <span className="text-xs text-muted-foreground">
-                ID: {templateFMSId}
-              </span>
-            )}
+      <CardHeader className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white px-6 py-5 border-b border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 border border-white/15">
+              <FileText className="h-5 w-5 text-indigo-300" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <CardTitle className="text-lg sm:text-xl font-bold tracking-tight text-white">
+                  View FMS Template
+                </CardTitle>
+                {templateCreated && templateFMSId && (
+                  <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-200">
+                    ID: {templateFMSId}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Read-only view of template configuration and workflow tasks
+              </p>
+            </div>
           </div>
         </div>
       </CardHeader>
@@ -769,39 +790,73 @@ const ViewFmsTemp = () => {
             <>
               <Divider />
               <div className="space-y-4">
-                <div className="flex justify-between">
-                  <h3 className="text-lg font-semibold">Task List</h3>
-                  {!isAlreadyLaunched && (
-                    <Button type="button" onClick={addTask} variant="outline">
-                      <Plus className="w-4 h-4 mr-1" /> Add Task
-                    </Button>
-                  )}
-                </div>
+                <div className="space-y-3">
+                  {/* Task List Header */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 border border-blue-200/80 text-blue-600">
+                        <ListCheck className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-base font-bold text-slate-800 tracking-tight">
+                            Task List
+                          </h3>
+                          <span className="rounded-full bg-blue-50 border border-blue-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
+                            {tasks.length}{" "}
+                            {tasks.length === 1 ? "Task" : "Tasks"}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          Search and filter workflow tasks by ID, description,
+                          or department
+                        </p>
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
-                  <div className="md:col-span-2 relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      placeholder="Search tasks by Task Id or Description"
-                      className="pl-10 w-full"
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                    />
+                    {!isAlreadyLaunched && (
+                      <Button
+                        type="button"
+                        onClick={addTask}
+                        className="h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
+                      >
+                        <Plus className="w-4 h-4 mr-1.5" />
+                        Add Task
+                      </Button>
+                    )}
                   </div>
 
-                  <Select value={deptFilter} onValueChange={setDeptFilter}>
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="All Depts" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Depts</SelectItem>
-                      {departments.map((d) => (
-                        <SelectItem key={d._id} value={d._id}>
-                          {d.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  {/* Search & Department Filter Toolbar */}
+                  <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+                    <div className="md:col-span-2 relative">
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                      <Input
+                        placeholder="Search tasks by Task ID or Description..."
+                        className="pl-10 h-10 w-full rounded-xl bg-white border-slate-200/90 text-xs font-medium text-slate-700 placeholder:text-slate-400 focus-visible:ring-blue-500/20 focus-visible:border-blue-500 shadow-2xs"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="relative">
+                      <Select value={deptFilter} onValueChange={setDeptFilter}>
+                        <SelectTrigger className="w-full h-10 rounded-xl bg-white border-slate-200/90 text-xs font-medium text-slate-700 shadow-2xs focus:ring-blue-500/20 focus:border-blue-500">
+                          <div className="flex items-center gap-2 truncate">
+                            <Filter className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                            <SelectValue placeholder="All Depts" />
+                          </div>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Depts</SelectItem>
+                          {departments.map((d) => (
+                            <SelectItem key={d._id} value={d._id}>
+                              {d.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
                 </div>
 
                 <ScrollArea className="h-[400px] rounded-md border">
@@ -839,6 +894,9 @@ const ViewFmsTemp = () => {
                         </TableHead>
                         <TableHead className="w-[200px]">
                           Trigger Target FMS
+                        </TableHead>
+                        <TableHead className="w-[180px]">
+                          Value Source
                         </TableHead>
                         <TableHead className="w-[140px]">Checklist</TableHead>
                         <TableHead className="w-[140px]">Create Form</TableHead>
@@ -1244,7 +1302,41 @@ const ViewFmsTemp = () => {
                                   </span>
                                 )}
                               </TableCell>
-
+                              <TableCell>
+                                {isDecisionYes &&
+                                task.decisionYesAction === "trigger_fms" ? (
+                                  <Select
+                                    disabled={!isEditable}
+                                    value={
+                                      task.triggerFormSource || "parent_form"
+                                    }
+                                    onValueChange={(v) =>
+                                      handleTaskChange(
+                                        index,
+                                        "triggerFormSource",
+                                        v,
+                                      )
+                                    }
+                                    className="w-[170px]"
+                                  >
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Select Source" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="parent_form">
+                                        Parent Form Value
+                                      </SelectItem>
+                                      <SelectItem value="open_form">
+                                        Open Form
+                                      </SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                ) : (
+                                  <span className="text-muted-foreground text-xs">
+                                    —
+                                  </span>
+                                )}
+                              </TableCell>
                               <TableCell>
                                 <div className="flex items-center">
                                   <Button
